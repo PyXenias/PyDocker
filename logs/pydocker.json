@@ -454,3 +454,6 @@ NameError: name 'docker' is not defined. Did you mean: 'socket'?
 {"timestamp": "2025-08-09 20:05:32", "logger": "PyDocker.dockerhub_manager", "level": "INFO", "function": "__init__", "line": 12, "message": "Docker Hub Manager initialisiert"}
 {"timestamp": "2025-08-09 20:05:50", "logger": "PyDocker.__main__", "level": "INFO", "function": "index", "line": 115, "message": "Dashboard route accessed"}
 {"timestamp": "2025-08-09 20:05:50", "logger": "PyDocker.__main__", "level": "INFO", "function": "index", "line": 122, "message": "Dashboard access by user: admin"}
+{"timestamp": "2025-08-09 20:05:58", "logger": "PyDocker.__main__", "level": "WARNING", "function": "<module>", "line": 39, "message": "Template Manager konnte nicht geladen werden"}
+{"timestamp": "2025-08-09 20:05:58", "logger": "PyDocker.compose_manager", "level": "INFO", "function": "__init__", "line": 28, "message": "🐳 Compose Manager initialisiert: compose_files"}
+{"timestamp": "2025-08-09 20:05:58", "logger": "PyDocker.dockerhub_manager", "level": "INFO", "function": "__init__", "line": 12, "message": "Docker Hub Manager initialisiert"}
