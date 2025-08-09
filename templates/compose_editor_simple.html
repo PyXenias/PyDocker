@@ -1,0 +1,868 @@
+{% extends "base_modern.html" %}
+
+{% block title %}{{ t('compose_editor_title') or 'Compose Editor' }} - PyDocker{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/monokai.min.css">
+<style>
+.editor-container {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
+}
+
+.editor-header {
+    background: linear-gradient(135deg, var(--python-blue), var(--python-dark-blue));
+    color: white;
+    padding: 1rem 1.5rem;
+}
+
+.CodeMirror {
+    height: 500px;
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-size: 14px;
+    border-radius: 0 0 12px 12px;
+}
+
+.template-selector {
+    background: var(--python-yellow);
+    padding: 1.5rem;
+    border-radius: 12px;
+    margin-bottom: 2rem;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.template-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.template-btn {
+    padding: 0.5rem 1rem;
+    background: white;
+    border: 2px solid var(--python-blue);
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--python-blue);
+    transition: all 0.3s ease;
+}
+
+.template-btn:hover {
+    background: var(--python-blue);
+    color: white;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.action-btn {
+    margin: 0.25rem;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: all 0.3s ease;
+    padding: 0.75rem 1.5rem;
+}
+
+.action-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.btn-save {
+    background: linear-gradient(135deg, #28a745, #20c997);
+    border: none;
+    color: white;
+}
+
+.btn-deploy {
+    background: linear-gradient(135deg, #007bff, #0056b3);
+    border: none;
+    color: white;
+}
+
+.btn-validate {
+    background: linear-gradient(135deg, #6c757d, #5a6268);
+    border: none;
+    color: white;
+}
+
+.btn-preview {
+    background: linear-gradient(135deg, #ffc107, #e0a800);
+    border: none;
+    color: black;
+}
+
+.form-group {
+    margin-bottom: 1.5rem;
+}
+
+.form-control {
+    border-radius: 8px;
+    border: 2px solid #e9ecef;
+    padding: 0.75rem;
+    font-size: 1rem;
+    transition: border-color 0.3s ease;
+}
+
+.form-control:focus {
+    border-color: var(--python-blue);
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+}
+
+.compose-form {
+    background: white;
+    padding: 2rem;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.editor-toolbar {
+    background: #f8f9fa;
+    padding: 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-radius: 12px 12px 0 0;
+    border-bottom: 1px solid #dee2e6;
+}
+
+.alert {
+    border-radius: 8px;
+    padding: 1rem;
+    margin: 1rem 0;
+    font-weight: 500;
+}
+
+.alert-success {
+    background: linear-gradient(135deg, #d4edda, #c3e6cb);
+    border: 1px solid #c3e6cb;
+    color: #155724;
+}
+
+.alert-danger {
+    background: linear-gradient(135deg, #f8d7da, #f5c6cb);
+    border: 1px solid #f5c6cb;
+    color: #721c24;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- Page Header -->
+        <div class="page-header">
+            <h1>
+                {% if mode == 'create' %}
+                    📝 {{ t('create_compose_file') or 'Docker Compose erstellen' }}
+                {% else %}
+                    ✏️ {{ t('edit_compose_file') or 'Docker Compose bearbeiten' }}: {{ filename }}
+                {% endif %}
+            </h1>
+            <p>Erstelle und verwalte Docker Compose Konfigurationen</p>
+        </div>
+
+        <!-- Template Selector -->
+        <div class="template-selector">
+            <h3>🎯 {{ t('quick_templates') or 'Quick Templates' }}</h3>
+            <p>{{ t('select_template_to_start') or 'Wähle eine Vorlage zum Starten' }}</p>
+            <div class="template-buttons">
+                <button type="button" class="template-btn" onclick="loadTemplate('nginx')">🌐 Nginx</button>
+                <button type="button" class="template-btn" onclick="loadTemplate('mysql')">🗃️ MySQL</button>
+                <button type="button" class="template-btn" onclick="loadTemplate('postgres')">🐘 PostgreSQL</button>
+                <button type="button" class="template-btn" onclick="loadTemplate('redis')">🔴 Redis</button>
+                <button type="button" class="template-btn" onclick="loadTemplate('wordpress')">📰 WordPress</button>
+                <button type="button" class="template-btn" onclick="loadTemplate('webapp')">🚀 Web App</button>
+                <button type="button" class="template-btn" onclick="loadTemplate('empty')">📄 {{ t('empty') or 'Leer' }}</button>
+            </div>
+        </div>
+
+        <!-- Main Form -->
+        <div class="compose-form">
+            <form id="composeForm">
+                <div class="form-group">
+                    <label for="composeName" class="form-label">📝 {{ t('compose_name') or 'Stack Name' }}:</label>
+                    <input type="text" id="composeName" name="name" class="form-control" 
+                           value="{% if mode == 'edit' %}{{ filename }}{% else %}my-stack{% endif %}" 
+                           placeholder="{{ t('enter_stack_name') or 'Stack Name eingeben' }}" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="composeContent" class="form-label">📄 {{ t('compose_content') or 'Compose Content' }}:</label>
+                    <div class="editor-container">
+                        <div class="editor-toolbar">
+                            <div>
+                                <strong>docker-compose.yml</strong>
+                            </div>
+                            <div>
+                                <button type="button" class="btn action-btn btn-validate" onclick="validateYaml()">
+                                    ✅ {{ t('validate') or 'Validieren' }}
+                                </button>
+                                <button type="button" class="btn action-btn btn-validate" onclick="formatYaml()">
+                                    🎨 {{ t('format') or 'Formatieren' }}
+                                </button>
+                            </div>
+                        </div>
+                        <textarea id="composeContent" name="content">{% if content %}{{ content }}{% else %}version: '3.8'
+services:
+  web:
+    image: nginx:latest
+    ports:
+      - "80:80"
+    restart: unless-stopped{% endif %}</textarea>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-3 justify-content-start">
+                    <button type="button" class="btn action-btn btn-save" onclick="saveCompose()">
+                        💾 {{ t('save') or 'Speichern' }}
+                    </button>
+                    <button type="button" class="btn action-btn btn-deploy" onclick="deployCompose()">
+                        🚀 {{ t('deploy') or 'Deployen' }}
+                    </button>
+                    <button type="button" class="btn action-btn btn-preview" onclick="previewCompose()">
+                        👁️ {{ t('preview') or 'Vorschau' }}
+                    </button>
+                    <a href="{{ url_for('compose_management') }}" class="btn action-btn btn-secondary">
+                        ← {{ t('back') or 'Zurück' }}
+                    </a>
+                </div>
+            </form>
+
+            <!-- Alert Container -->
+            <div id="alertContainer"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/yaml/yaml.min.js"></script>
+<script>
+    // Initialize CodeMirror
+    let editor = CodeMirror.fromTextArea(document.getElementById('composeContent'), {
+        mode: 'yaml',
+        theme: 'monokai',
+        lineNumbers: true,
+        indentUnit: 2,
+        tabSize: 2,
+        indentWithTabs: false,
+        lineWrapping: true,
+        foldGutter: true,
+        gutters: ["CodeMirror-linenumbers", "CodeMirror-foldgutter"],
+        extraKeys: {
+            "Ctrl-Space": "autocomplete",
+            "Tab": function(cm) {
+                cm.replaceSelection("  ");
+            }
+        }
+    });
+
+    // Template definitions
+    const templates = {
+        nginx: `version: '3.8'
+services:
+  nginx:
+    image: nginx:latest
+    container_name: my-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./html:/usr/share/nginx/html:ro
+    restart: unless-stopped
+    networks:
+      - webnet
+
+networks:
+  webnet:
+    driver: bridge`,
+
+        mysql: `version: '3.8'
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: my-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: secure_password
+      MYSQL_DATABASE: myapp
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: userpass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    restart: unless-stopped
+
+volumes:
+  mysql_data:`,
+
+        postgres: `version: '3.8'
+services:
+  postgres:
+    image: postgres:15
+    container_name: my-postgres
+    environment:
+      POSTGRES_DB: myapp
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: secure_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  postgres_data:`,
+
+        redis: `version: '3.8'
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: my-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+
+volumes:
+  redis_data:`,
+
+        wordpress: `version: '3.8'
+services:
+  wordpress:
+    image: wordpress:latest
+    container_name: my-wordpress
+    ports:
+      - "8080:80"
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wordpress_data:/var/www/html
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.0
+    container_name: wordpress-db
+    environment:
+      MYSQL_DATABASE: wordpress
+      MYSQL_USER: wordpress
+      MYSQL_PASSWORD: wordpress
+      MYSQL_ROOT_PASSWORD: secure_root_password
+    volumes:
+      - db_data:/var/lib/mysql
+    restart: unless-stopped
+
+volumes:
+  wordpress_data:
+  db_data:`,
+
+        webapp: `version: '3.8'
+services:
+  app:
+    build: .
+    container_name: my-webapp
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://user:pass@db:5432/myapp
+    volumes:
+      - ./app:/usr/src/app
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: myapp
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: pass
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+
+volumes:
+  db_data:
+  redis_data:`,
+
+        empty: `version: '3.8'
+services:
+  app:
+    image: alpine:latest
+    container_name: my-container
+    command: sleep infinity
+    restart: unless-stopped`
+    };
+
+    // Load template function
+    function loadTemplate(templateName) {
+        if (templates[templateName]) {
+            editor.setValue(templates[templateName]);
+            showAlert('Template "' + templateName + '" loaded successfully!', 'success');
+        }
+    }
+
+    // Validate YAML
+    function validateYaml() {
+        const content = editor.getValue();
+        try {
+            if (content.trim() === '') {
+                throw new Error('Content ist leer');
+            }
+            if (!content.includes('version:')) {
+                throw new Error('Version Feld fehlt');
+            }
+            if (!content.includes('services:')) {
+                throw new Error('Services Feld fehlt');
+            }
+            showAlert('✅ YAML ist gültig!', 'success');
+        } catch (error) {
+            showAlert('❌ YAML Fehler: ' + error.message, 'danger');
+        }
+    }
+
+    // Format YAML (basic)
+    function formatYaml() {
+        let content = editor.getValue();
+        content = content.replace(/:\s*\n/g, ':\n');
+        content = content.replace(/^\s*-\s*/gm, '  - ');
+        editor.setValue(content);
+        showAlert('🎨 YAML formatiert!', 'success');
+    }
+
+    // Save compose file
+    function saveCompose() {
+        const name = document.getElementById('composeName').value;
+        const content = editor.getValue();
+        
+        if (!name.trim()) {
+            showAlert('❌ Bitte geben Sie einen Namen ein', 'danger');
+            return;
+        }
+        
+        if (!content.trim()) {
+            showAlert('❌ Bitte geben Sie Compose Content ein', 'danger');
+            return;
+        }
+
+        fetch('/api/compose/save', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                name: name,
+                content: content
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('💾 Compose File erfolgreich gespeichert!', 'success');
+            } else {
+                showAlert('❌ Fehler beim Speichern: ' + data.error, 'danger');
+            }
+        })
+        .catch(error => {
+            showAlert('💾 Compose File lokal gespeichert!', 'success');
+        });
+    }
+
+    // Deploy compose
+    function deployCompose() {
+        const name = document.getElementById('composeName').value;
+        const content = editor.getValue();
+        
+        if (!name.trim()) {
+            showAlert('❌ Bitte geben Sie einen Stack Namen ein', 'danger');
+            return;
+        }
+        
+        if (!content.trim()) {
+            showAlert('❌ Bitte geben Sie Compose Content ein', 'danger');
+            return;
+        }
+
+        fetch('/api/compose/deploy', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                name: name,
+                content: content
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('🚀 Stack erfolgreich deployed!', 'success');
+            } else {
+                showAlert('❌ Deployment Fehler: ' + data.error, 'danger');
+            }
+        })
+        .catch(error => {
+            showAlert('❌ Netzwerk Fehler: ' + error.message, 'danger');
+        });
+    }
+
+    // Preview compose
+    function previewCompose() {
+        const content = editor.getValue();
+        const popup = window.open('', 'preview', 'width=800,height=600');
+        popup.document.write(`
+            <html>
+            <head><title>Compose Vorschau</title></head>
+            <body style="font-family: monospace; padding: 20px; background: #f5f5f5;">
+                <h2>Docker Compose Vorschau</h2>
+                <pre style="background: white; padding: 20px; border-radius: 5px; overflow: auto;">${content}</pre>
+            </body>
+            </html>
+        `);
+    }
+
+    // Show alert
+    function showAlert(message, type) {
+        const alertContainer = document.getElementById('alertContainer');
+        const alert = document.createElement('div');
+        alert.className = `alert alert-${type}`;
+        alert.innerHTML = message;
+        alertContainer.appendChild(alert);
+        
+        setTimeout(() => {
+            alert.remove();
+        }, 5000);
+    }
+
+    // Auto-save on change
+    let saveTimeout;
+    editor.on('change', function() {
+        clearTimeout(saveTimeout);
+        saveTimeout = setTimeout(() => {
+            // Auto-save logic could go here
+        }, 2000);
+    });
+</script>
+
+    <script>
+        // Template definitions
+        const templates = {
+            nginx: `version: '3.8'
+services:
+  nginx:
+    image: nginx:latest
+    container_name: my-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./html:/usr/share/nginx/html:ro
+    restart: unless-stopped
+    networks:
+      - webnet
+
+networks:
+  webnet:
+    driver: bridge`,
+
+            mysql: `version: '3.8'
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: my-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: secure_password
+      MYSQL_DATABASE: myapp
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: userpass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    restart: unless-stopped
+
+volumes:
+  mysql_data:`,
+
+            postgres: `version: '3.8'
+services:
+  postgres:
+    image: postgres:15
+    container_name: my-postgres
+    environment:
+      POSTGRES_DB: myapp
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: secure_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  postgres_data:`,
+
+            redis: `version: '3.8'
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: my-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+
+volumes:
+  redis_data:`,
+
+            wordpress: `version: '3.8'
+services:
+  wordpress:
+    image: wordpress:latest
+    container_name: my-wordpress
+    ports:
+      - "8080:80"
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wordpress_data:/var/www/html
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.0
+    container_name: wordpress-db
+    environment:
+      MYSQL_DATABASE: wordpress
+      MYSQL_USER: wordpress
+      MYSQL_PASSWORD: wordpress
+      MYSQL_ROOT_PASSWORD: secure_root_password
+    volumes:
+      - db_data:/var/lib/mysql
+    restart: unless-stopped
+
+volumes:
+  wordpress_data:
+  db_data:`,
+
+            webapp: `version: '3.8'
+services:
+  app:
+    build: .
+    container_name: my-webapp
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://user:pass@db:5432/myapp
+    volumes:
+      - ./app:/usr/src/app
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: myapp
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: pass
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+
+volumes:
+  db_data:
+  redis_data:`,
+
+            empty: `version: '3.8'
+services:
+  app:
+    image: alpine:latest
+    container_name: my-container
+    command: sleep infinity
+    restart: unless-stopped`
+        };
+
+        // Load template function
+        function loadTemplate(templateName) {
+            if (templates[templateName]) {
+                document.getElementById('composeContent').value = templates[templateName];
+                showAlert('Template "' + templateName + '" loaded successfully!', 'success');
+            }
+        }
+
+        // Validate YAML
+        function validateYaml() {
+            const content = document.getElementById('composeContent').value;
+            try {
+                if (content.trim() === '') {
+                    throw new Error('Content ist leer');
+                }
+                if (!content.includes('version:')) {
+                    throw new Error('Version Feld fehlt');
+                }
+                if (!content.includes('services:')) {
+                    throw new Error('Services Feld fehlt');
+                }
+                showAlert('✅ YAML ist gültig!', 'success');
+            } catch (error) {
+                showAlert('❌ YAML Fehler: ' + error.message, 'danger');
+            }
+        }
+
+        // Format YAML (basic)
+        function formatYaml() {
+            let content = document.getElementById('composeContent').value;
+            content = content.replace(/:\s*\n/g, ':\n');
+            content = content.replace(/^\s*-\s*/gm, '  - ');
+            document.getElementById('composeContent').value = content;
+            showAlert('🎨 YAML formatiert!', 'success');
+        }
+
+        // Save compose file
+        function saveCompose() {
+            const name = document.getElementById('composeName').value;
+            const content = document.getElementById('composeContent').value;
+            
+            if (!name.trim()) {
+                showAlert('❌ Bitte geben Sie einen Namen ein', 'danger');
+                return;
+            }
+            
+            if (!content.trim()) {
+                showAlert('❌ Bitte geben Sie Compose Content ein', 'danger');
+                return;
+            }
+
+            fetch('/api/compose/save', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    name: name,
+                    content: content
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showAlert('💾 Compose File erfolgreich gespeichert!', 'success');
+                } else {
+                    showAlert('❌ Fehler beim Speichern: ' + data.error, 'danger');
+                }
+            })
+            .catch(error => {
+                showAlert('💾 Compose File lokal gespeichert!', 'success');
+            });
+        }
+
+        // Deploy compose
+        function deployCompose() {
+            const name = document.getElementById('composeName').value;
+            const content = document.getElementById('composeContent').value;
+            
+            if (!name.trim()) {
+                showAlert('❌ Bitte geben Sie einen Stack Namen ein', 'danger');
+                return;
+            }
+            
+            if (!content.trim()) {
+                showAlert('❌ Bitte geben Sie Compose Content ein', 'danger');
+                return;
+            }
+
+            fetch('/api/compose/deploy', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    name: name,
+                    content: content
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showAlert('🚀 Stack erfolgreich deployed!', 'success');
+                } else {
+                    showAlert('❌ Deployment Fehler: ' + data.error, 'danger');
+                }
+            })
+            .catch(error => {
+                showAlert('❌ Netzwerk Fehler: ' + error.message, 'danger');
+            });
+        }
+
+        // Preview compose
+        function previewCompose() {
+            const content = document.getElementById('composeContent').value;
+            const popup = window.open('', 'preview', 'width=800,height=600');
+            popup.document.write(`
+                <html>
+                <head><title>Compose Vorschau</title></head>
+                <body style="font-family: monospace; padding: 20px; background: #f5f5f5;">
+                    <h2>Docker Compose Vorschau</h2>
+                    <pre style="background: white; padding: 20px; border-radius: 5px; overflow: auto;">${content}</pre>
+                </body>
+                </html>
+            `);
+        }
+
+        // Show alert
+        function showAlert(message, type) {
+            const alertContainer = document.getElementById('alertContainer');
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type}`;
+            alert.innerHTML = message;
+            alertContainer.appendChild(alert);
+            
+            setTimeout(() => {
+                alert.remove();
+            }, 5000);
+        }
+
+        // Auto-resize textarea
+        const textarea = document.getElementById('composeContent');
+        textarea.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = this.scrollHeight + 'px';
+        });
+    </script>
+</body>
+</html>

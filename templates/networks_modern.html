@@ -1,0 +1,404 @@
+{% extends "base_modern.html" %}
+
+{% block title %}Netzwerke{% endblock %}
+
+{% block extra_css %}
+.network-card:hover {
+    border-left: 4px solid var(--python-blue) !important;
+}
+
+.network-card .card-header {
+    background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+    border-bottom: 1px solid #dee2e6;
+}
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- Page Header -->
+        <div class="page-header d-flex justify-content-between align-items-center">
+            <div>
+                <h1>Netzwerke</h1>
+                <p>Docker-Netzwerke verwalten und überwachen</p>
+            </div>
+            <div>
+                <button class="btn btn-primary me-2" onclick="showCreateNetworkModal()">
+                    <i class="fas fa-plus me-2"></i>
+                    Neues Netzwerk
+                </button>
+                <button class="btn btn-secondary refresh-btn" onclick="refreshNetworks()">
+                    <i class="fas fa-sync-alt me-2"></i>
+                    Aktualisieren
+                </button>
+            </div>
+        </div>
+
+        <!-- Network Statistics -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="stat-icon me-3">
+                            <i class="fas fa-network-wired"></i>
+                        </div>
+                        <div>
+                            <div class="stat-number" id="totalNetworks">0</div>
+                            <div class="stat-label">Gesamt Netzwerke</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="stat-icon me-3">
+                            <i class="fas fa-link"></i>
+                        </div>
+                        <div>
+                            <div class="stat-number" id="customNetworks">0</div>
+                            <div class="stat-label">Benutzerdefiniert</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="stat-icon me-3">
+                            <i class="fas fa-globe"></i>
+                        </div>
+                        <div>
+                            <div class="stat-number" id="bridgeNetworks">0</div>
+                            <div class="stat-label">Bridge-Netzwerke</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Networks Grid -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Netzwerk-Übersicht</h3>
+            </div>
+            <div class="card-body">
+                <div id="networksLoading" class="text-center py-5">
+                    <i class="fas fa-spinner fa-spin fa-2x loading-spinner mb-3"></i>
+                    <p class="mb-0 fs-5">Netzwerke werden geladen...</p>
+                </div>
+                <div id="networksError" class="text-center py-5 d-none">
+                    <i class="fas fa-exclamation-triangle fa-2x text-danger mb-3"></i>
+                    <p class="mb-3 fs-5">Fehler beim Laden der Netzwerke</p>
+                    <button class="btn btn-primary" onclick="refreshNetworks()">Erneut versuchen</button>
+                </div>
+                <div id="networksGrid" class="row d-none"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Global variables
+    let networks = [];
+
+    // Load networks on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('Page loaded, loading networks...');
+        loadNetworks();
+    });
+
+    // Load networks from API
+    async function loadNetworks() {
+        console.log('Loading networks...');
+        const refreshBtn = document.querySelector('.refresh-btn i');
+        if (refreshBtn) {
+            refreshBtn.classList.add('fa-spin');
+        }
+        
+        try {
+            const response = await fetch('/api/networks');
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            
+            networks = await response.json();
+            console.log('Networks loaded:', networks);
+            displayNetworks();
+            updateNetworkStats();
+            
+        } catch (error) {
+            console.error('Fehler beim Laden der Netzwerke:', error);
+            showError();
+        } finally {
+            setTimeout(() => {
+                if (refreshBtn) {
+                    refreshBtn.classList.remove('fa-spin');
+                }
+            }, 1000);
+        }
+    }
+
+    // Display networks in grid
+    function displayNetworks() {
+        console.log('Displaying networks:', networks.length);
+        const grid = document.getElementById('networksGrid');
+        const loading = document.getElementById('networksLoading');
+        const error = document.getElementById('networksError');
+        
+        if (!grid) {
+            console.error('networksGrid element not found');
+            return;
+        }
+        
+        if (networks.length === 0) {
+            grid.innerHTML = `
+                <div class="col-12">
+                    <div class="text-center py-5">
+                        <i class="fas fa-network-wired fa-3x text-muted mb-3"></i>
+                        <h3 class="text-muted fs-4">Keine Netzwerke gefunden</h3>
+                        <p class="text-muted fs-5">Es sind noch keine Netzwerke vorhanden.</p>
+                    </div>
+                </div>
+            `;
+        } else {
+            grid.innerHTML = networks.map(network => `
+                <div class="col-lg-6 col-xl-4 mb-4">
+                    <div class="card network-card h-100">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center">
+                                <i class="fas fa-network-wired text-primary me-2 fs-5"></i>
+                                <strong class="fs-6">${network.name || 'Unbenannt'}</strong>
+                            </div>
+                            <div>
+                                ${network.internal ? '<span class="badge bg-warning fs-6">Internal</span>' : ''}
+                                ${network.ingress ? '<span class="badge bg-info fs-6">Ingress</span>' : ''}
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3 mb-3">
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">ID:</small>
+                                </div>
+                                <div class="col-8">
+                                    <code class="fs-6">${(network.id || 'N/A').substring(0, 12)}</code>
+                                </div>
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Treiber:</small>
+                                </div>
+                                <div class="col-8">
+                                    <span class="badge bg-secondary fs-6">${network.driver || 'N/A'}</span>
+                                </div>
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Scope:</small>
+                                </div>
+                                <div class="col-8">
+                                    <span class="badge bg-light text-dark fs-6">${network.scope || 'N/A'}</span>
+                                </div>
+                                ${network.subnet ? `
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Subnet:</small>
+                                </div>
+                                <div class="col-8">
+                                    <code class="fs-6">${network.subnet}</code>
+                                </div>
+                                ` : ''}
+                                ${network.gateway ? `
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Gateway:</small>
+                                </div>
+                                <div class="col-8">
+                                    <code class="fs-6">${network.gateway}</code>
+                                </div>
+                                ` : ''}
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Container:</small>
+                                </div>
+                                <div class="col-8">
+                                    <span class="badge bg-primary fs-6">${network.containers || 0}</span>
+                                </div>
+                                ${network.created ? `
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Erstellt:</small>
+                                </div>
+                                <div class="col-8">
+                                    <small class="fs-6">${network.created}</small>
+                                </div>
+                                ` : ''}
+                            </div>
+                            ${network.connected_containers && network.connected_containers.length > 0 ? `
+                            <div class="border-top pt-3">
+                                <h6 class="text-muted mb-2 fs-6">Verbundene Container:</h6>
+                                ${network.connected_containers.map(container => `
+                                    <div class="d-flex justify-content-between align-items-center mb-2 p-2 bg-light rounded">
+                                        <small class="fw-bold fs-6">${container.name}</small>
+                                        ${container.ipv4 ? `<code class="fs-6">${container.ipv4}</code>` : ''}
+                                    </div>
+                                `).join('')}
+                            </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // Hide loading and error, show grid
+        if (loading) loading.classList.add('d-none');
+        if (error) error.classList.add('d-none');
+        grid.classList.remove('d-none');
+    }
+
+    // Update network statistics
+    function updateNetworkStats() {
+        console.log('Updating stats...');
+        const total = networks.length;
+        const custom = networks.filter(n => !['bridge', 'host', 'none'].includes(n.name)).length;
+        const bridge = networks.filter(n => n.driver === 'bridge').length;
+        
+        const totalEl = document.getElementById('totalNetworks');
+        const customEl = document.getElementById('customNetworks');
+        const bridgeEl = document.getElementById('bridgeNetworks');
+        
+        if (totalEl) totalEl.textContent = total;
+        if (customEl) customEl.textContent = custom;
+        if (bridgeEl) bridgeEl.textContent = bridge;
+        
+        console.log('Stats updated:', { total, custom, bridge });
+    }
+
+    // Show error state
+    function showError() {
+        console.log('Showing error state');
+        const loading = document.getElementById('networksLoading');
+        const error = document.getElementById('networksError');
+        const grid = document.getElementById('networksGrid');
+        
+        if (loading) loading.classList.add('d-none');
+        if (error) error.classList.remove('d-none');
+        if (grid) grid.classList.add('d-none');
+    }
+
+    // Show create network modal
+    function showCreateNetworkModal() {
+        const modal = document.getElementById('createNetworkModal');
+        if (modal) {
+            const bootstrapModal = new bootstrap.Modal(modal);
+            bootstrapModal.show();
+        } else {
+            // Create modal dynamically
+            createNetworkModal();
+        }
+    }
+
+    // Create network modal
+    function createNetworkModal() {
+        const modalHTML = `
+            <div class="modal fade" id="createNetworkModal" tabindex="-1">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title">Neues Netzwerk erstellen</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <form id="createNetworkForm">
+                                <div class="mb-3">
+                                    <label for="networkName" class="form-label">Netzwerk Name *</label>
+                                    <input type="text" class="form-control" id="networkName" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="networkDriver" class="form-label">Driver</label>
+                                    <select class="form-select" id="networkDriver">
+                                        <option value="bridge">Bridge</option>
+                                        <option value="host">Host</option>
+                                        <option value="overlay">Overlay</option>
+                                        <option value="macvlan">Macvlan</option>
+                                    </select>
+                                </div>
+                            </form>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
+                            <button type="button" class="btn btn-primary" onclick="createNetwork()">Erstellen</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        document.body.insertAdjacentHTML('beforeend', modalHTML);
+        const modal = new bootstrap.Modal(document.getElementById('createNetworkModal'));
+        modal.show();
+    }
+
+    // Create network
+    async function createNetwork() {
+        const name = document.getElementById('networkName').value.trim();
+        const driver = document.getElementById('networkDriver').value;
+        
+        if (!name) {
+            showNotification('Bitte geben Sie einen Netzwerk-Namen an', 'error');
+            return;
+        }
+        
+        try {
+            const response = await fetch('/api/networks/create', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    name: name,
+                    driver: driver
+                })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                showNotification('Netzwerk wurde erfolgreich erstellt', 'success');
+                const modal = bootstrap.Modal.getInstance(document.getElementById('createNetworkModal'));
+                modal.hide();
+                loadNetworks();
+            } else {
+                showNotification('Fehler beim Erstellen: ' + data.error, 'error');
+            }
+        } catch (error) {
+            showNotification('Netzwerk-Fehler: ' + error.message, 'error');
+        }
+    }
+
+    // Refresh networks
+    function refreshNetworks() {
+        loadNetworks();
+    }
+
+    // Notification system
+    function showNotification(message, type = 'info') {
+        const alertClass = type === 'success' ? 'alert-success' : type === 'error' ? 'alert-danger' : 'alert-info';
+        const iconClass = type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle';
+        
+        const notification = document.createElement('div');
+        notification.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
+        notification.style.cssText = 'top: 100px; right: 2rem; z-index: 1050; min-width: 300px; font-size: 1rem;';
+        notification.innerHTML = `
+            <i class="fas ${iconClass} me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        document.body.appendChild(notification);
+        
+        // Remove notification after 5 seconds
+        setTimeout(() => {
+            if (notification.parentNode) {
+                notification.remove();
+            }
+        }, 5000);
+    }
+</script>
+{% endblock %}

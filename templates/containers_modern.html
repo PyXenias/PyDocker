@@ -1,0 +1,675 @@
+{% extends "base_modern.html" %}
+
+{% block title %}Container{% endblock %}
+
+{% block extra_css %}
+.container-card:hover {
+    border-left: 4px solid var(--python-blue) !important;
+}
+
+.container-card .card-header {
+    background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+    border-bottom: 1px solid #dee2e6;
+}
+
+.status-badge.running {
+    background: linear-gradient(135deg, #28a745, #20c997) !important;
+}
+
+.status-badge.stopped {
+    background: linear-gradient(135deg, #dc3545, #fd7e14) !important;
+}
+
+.status-badge.paused {
+    background: linear-gradient(135deg, #ffc107, #fd7e14) !important;
+}
+
+.action-btn {
+    border-radius: 6px;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.action-btn:hover {
+    transform: translateY(-1px);
+}
+
+.port-mapping {
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 4px;
+    padding: 0.25rem 0.5rem;
+    font-family: 'Courier New', monospace;
+    font-size: 0.8rem;
+}
+
+.container-logs {
+    background: #1e1e1e;
+    color: #d4d4d4;
+    font-family: 'Courier New', monospace;
+    font-size: 0.875rem;
+    border-radius: 6px;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.filter-section {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 1.5rem;
+}
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- Page Header -->
+        <div class="page-header d-flex justify-content-between align-items-center">
+            <div>
+                <h1>Container</h1>
+                <p>Docker-Container verwalten und überwachen</p>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-primary" onclick="showCreateContainerModal()">
+                    <i class="fas fa-plus me-2"></i>
+                    Neuer Container
+                </button>
+                <button class="btn btn-secondary refresh-btn" onclick="refreshContainers()">
+                    <i class="fas fa-sync-alt me-2"></i>
+                    Aktualisieren
+                </button>
+            </div>
+        </div>
+
+        <!-- Filter Section -->
+        <div class="filter-section">
+            <div class="row g-3 align-items-center">
+                <div class="col-md-4">
+                    <label for="statusFilter" class="form-label fw-semibold fs-6">Status Filter:</label>
+                    <select id="statusFilter" class="form-select" onchange="filterContainers()">
+                        <option value="all">Alle Container</option>
+                        <option value="running">Nur laufende</option>
+                        <option value="stopped">Nur gestoppte</option>
+                        <option value="paused">Nur pausierte</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label for="searchFilter" class="form-label fw-semibold fs-6">Suche:</label>
+                    <input type="text" id="searchFilter" class="form-control" placeholder="Container Name oder Image..." onkeyup="filterContainers()">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold fs-6">Sortierung:</label>
+                    <select id="sortFilter" class="form-select" onchange="filterContainers()">
+                        <option value="name">Nach Name</option>
+                        <option value="status">Nach Status</option>
+                        <option value="created">Nach Erstelldatum</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Container Statistics -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #28a745, #20c997);">
+                            <i class="fas fa-play"></i>
+                        </div>
+                        <div>
+                            <div class="stat-number" id="runningCount">0</div>
+                            <div class="stat-label">Laufend</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #dc3545, #fd7e14);">
+                            <i class="fas fa-stop"></i>
+                        </div>
+                        <div>
+                            <div class="stat-number" id="stoppedCount">0</div>
+                            <div class="stat-label">Gestoppt</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #ffc107, #fd7e14);">
+                            <i class="fas fa-pause"></i>
+                        </div>
+                        <div>
+                            <div class="stat-number" id="pausedCount">0</div>
+                            <div class="stat-label">Pausiert</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #6f42c1, #6610f2);">
+                            <i class="fab fa-docker"></i>
+                        </div>
+                        <div>
+                            <div class="stat-number" id="totalCount">0</div>
+                            <div class="stat-label">Gesamt</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Containers Grid -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Container-Übersicht</h3>
+            </div>
+            <div class="card-body">
+                <div id="containersLoading" class="text-center py-5">
+                    <i class="fas fa-spinner fa-spin fa-2x loading-spinner mb-3"></i>
+                    <p class="mb-0 fs-5">Container werden geladen...</p>
+                </div>
+                <div id="containersError" class="text-center py-5 d-none">
+                    <i class="fas fa-exclamation-triangle fa-2x text-danger mb-3"></i>
+                    <p class="mb-3 fs-5">Fehler beim Laden der Container</p>
+                    <button class="btn btn-primary" onclick="refreshContainers()">Erneut versuchen</button>
+                </div>
+                <div id="containersGrid" class="row d-none"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Container Create Modal -->
+<div class="modal fade" id="createContainerModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Neuen Container erstellen</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="createContainerForm">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="containerName" class="form-label fw-semibold fs-6">Container Name:</label>
+                            <input type="text" class="form-control" id="containerName" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="containerImage" class="form-label fw-semibold fs-6">Docker Image:</label>
+                            <input type="text" class="form-control" id="containerImage" placeholder="z.B. nginx:latest" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="containerPorts" class="form-label fw-semibold fs-6">Port-Mapping:</label>
+                            <input type="text" class="form-control" id="containerPorts" placeholder="z.B. 8080:80">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="containerEnvVars" class="form-label fw-semibold fs-6">Umgebungsvariablen:</label>
+                            <input type="text" class="form-control" id="containerEnvVars" placeholder="z.B. KEY=value">
+                        </div>
+                        <div class="col-12">
+                            <label for="containerVolumes" class="form-label fw-semibold fs-6">Volume-Mapping:</label>
+                            <input type="text" class="form-control" id="containerVolumes" placeholder="z.B. /host/path:/container/path">
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="autoStart">
+                                <label class="form-check-label fs-6" for="autoStart">
+                                    Container automatisch starten
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
+                <button type="button" class="btn btn-primary" onclick="createContainer()">Container erstellen</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Container Logs Modal -->
+<div class="modal fade" id="containerLogsModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Container Logs</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="container-logs p-3" id="containerLogsContent" style="min-height: 400px;">
+                    <div class="text-center">
+                        <i class="fas fa-spinner fa-spin"></i> Logs werden geladen...
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Schließen</button>
+                <button type="button" class="btn btn-primary" onclick="refreshLogs()">Aktualisieren</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Global variables
+    let containers = [];
+    let filteredContainers = [];
+    let currentLogsContainer = '';
+
+    // Load containers on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('Page loaded, loading containers...');
+        loadContainers();
+    });
+
+    // Load containers from API
+    async function loadContainers() {
+        console.log('Loading containers...');
+        const refreshBtn = document.querySelector('.refresh-btn i');
+        if (refreshBtn) {
+            refreshBtn.classList.add('fa-spin');
+        }
+        
+        try {
+            const response = await fetch('/api/containers');
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            
+            containers = await response.json();
+            filteredContainers = [...containers];
+            console.log('Containers loaded:', containers);
+            displayContainers();
+            updateContainerStats();
+            
+        } catch (error) {
+            console.error('Fehler beim Laden der Container:', error);
+            showError();
+        } finally {
+            setTimeout(() => {
+                if (refreshBtn) {
+                    refreshBtn.classList.remove('fa-spin');
+                }
+            }, 1000);
+        }
+    }
+
+    // Display containers in grid
+    function displayContainers() {
+        console.log('Displaying containers:', filteredContainers.length);
+        const grid = document.getElementById('containersGrid');
+        const loading = document.getElementById('containersLoading');
+        const error = document.getElementById('containersError');
+        
+        if (!grid) {
+            console.error('containersGrid element not found');
+            return;
+        }
+        
+        if (filteredContainers.length === 0) {
+            grid.innerHTML = `
+                <div class="col-12">
+                    <div class="text-center py-5">
+                        <i class="fab fa-docker fa-3x text-muted mb-3"></i>
+                        <h3 class="text-muted fs-4">Keine Container gefunden</h3>
+                        <p class="text-muted fs-5">Erstellen Sie Ihren ersten Container oder ändern Sie die Filter.</p>
+                        <button class="btn btn-primary" onclick="showCreateContainerModal()">
+                            <i class="fas fa-plus me-2"></i>
+                            Neuer Container
+                        </button>
+                    </div>
+                </div>
+            `;
+        } else {
+            grid.innerHTML = filteredContainers.map(container => `
+                <div class="col-lg-6 col-xl-4 mb-4">
+                    <div class="card container-card h-100">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center">
+                                <i class="fab fa-docker text-primary me-2 fs-5"></i>
+                                <strong class="fs-6">${container.name || 'Unbenannt'}</strong>
+                            </div>
+                            <span class="badge status-badge ${container.status} fs-6">
+                                ${getStatusText(container.status)}
+                            </span>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-2 mb-3">
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">ID:</small>
+                                </div>
+                                <div class="col-8">
+                                    <code class="fs-6">${(container.id || 'N/A').substring(0, 12)}</code>
+                                </div>
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Image:</small>
+                                </div>
+                                <div class="col-8">
+                                    <span class="badge bg-secondary fs-6">${container.image || 'N/A'}</span>
+                                </div>
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Status:</small>
+                                </div>
+                                <div class="col-8">
+                                    <small class="fs-6">${container.status_text || container.status || 'N/A'}</small>
+                                </div>
+                                ${container.ports && container.ports.length > 0 ? `
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Ports:</small>
+                                </div>
+                                <div class="col-8">
+                                    ${container.ports.map(port => `<div class="port-mapping mb-1">${port}</div>`).join('')}
+                                </div>
+                                ` : ''}
+                                ${container.created ? `
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Erstellt:</small>
+                                </div>
+                                <div class="col-8">
+                                    <small class="fs-6">${container.created}</small>
+                                </div>
+                                ` : ''}
+                            </div>
+                            
+                            <div class="d-flex gap-1 flex-wrap">
+                                ${container.status === 'running' ? `
+                                    <button class="btn btn-warning btn-sm action-btn" onclick="pauseContainer('${container.id}')">
+                                        <i class="fas fa-pause"></i> Pause
+                                    </button>
+                                    <button class="btn btn-danger btn-sm action-btn" onclick="stopContainer('${container.id}')">
+                                        <i class="fas fa-stop"></i> Stop
+                                    </button>
+                                ` : container.status === 'paused' ? `
+                                    <button class="btn btn-success btn-sm action-btn" onclick="unpauseContainer('${container.id}')">
+                                        <i class="fas fa-play"></i> Resume
+                                    </button>
+                                    <button class="btn btn-danger btn-sm action-btn" onclick="stopContainer('${container.id}')">
+                                        <i class="fas fa-stop"></i> Stop
+                                    </button>
+                                ` : `
+                                    <button class="btn btn-success btn-sm action-btn" onclick="startContainer('${container.id}')">
+                                        <i class="fas fa-play"></i> Start
+                                    </button>
+                                `}
+                                <button class="btn btn-info btn-sm action-btn" onclick="showContainerLogs('${container.id}', '${container.name}')">
+                                    <i class="fas fa-file-alt"></i> Logs
+                                </button>
+                                <button class="btn btn-outline-danger btn-sm action-btn" onclick="removeContainer('${container.id}')">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // Hide loading and error, show grid
+        if (loading) loading.classList.add('d-none');
+        if (error) error.classList.add('d-none');
+        grid.classList.remove('d-none');
+    }
+
+    // Update container statistics
+    function updateContainerStats() {
+        const running = containers.filter(c => c.status === 'running').length;
+        const stopped = containers.filter(c => c.status === 'stopped' || c.status === 'exited').length;
+        const paused = containers.filter(c => c.status === 'paused').length;
+        const total = containers.length;
+        
+        document.getElementById('runningCount').textContent = running;
+        document.getElementById('stoppedCount').textContent = stopped;
+        document.getElementById('pausedCount').textContent = paused;
+        document.getElementById('totalCount').textContent = total;
+    }
+
+    // Get status text in German
+    function getStatusText(status) {
+        const statusMap = {
+            'running': 'Läuft',
+            'stopped': 'Gestoppt',
+            'exited': 'Gestoppt',
+            'paused': 'Pausiert',
+            'created': 'Erstellt',
+            'restarting': 'Startet neu'
+        };
+        return statusMap[status] || status;
+    }
+
+    // Filter containers
+    function filterContainers() {
+        const statusFilter = document.getElementById('statusFilter').value;
+        const searchFilter = document.getElementById('searchFilter').value.toLowerCase();
+        const sortFilter = document.getElementById('sortFilter').value;
+        
+        filteredContainers = containers.filter(container => {
+            const matchesStatus = statusFilter === 'all' || container.status === statusFilter;
+            const matchesSearch = !searchFilter || 
+                (container.name && container.name.toLowerCase().includes(searchFilter)) ||
+                (container.image && container.image.toLowerCase().includes(searchFilter));
+            
+            return matchesStatus && matchesSearch;
+        });
+        
+        // Sort containers
+        filteredContainers.sort((a, b) => {
+            switch (sortFilter) {
+                case 'name':
+                    return (a.name || '').localeCompare(b.name || '');
+                case 'status':
+                    return (a.status || '').localeCompare(b.status || '');
+                case 'created':
+                    return new Date(b.created || 0) - new Date(a.created || 0);
+                default:
+                    return 0;
+            }
+        });
+        
+        displayContainers();
+    }
+
+    // Container actions
+    async function startContainer(containerId) {
+        try {
+            const response = await fetch(`/api/containers/${containerId}/start`, { method: 'POST' });
+            if (response.ok) {
+                showNotification('Container wurde gestartet', 'success');
+                setTimeout(() => loadContainers(), 1000);
+            } else {
+                throw new Error('Fehler beim Starten');
+            }
+        } catch (error) {
+            showNotification('Fehler beim Starten des Containers', 'error');
+        }
+    }
+
+    async function stopContainer(containerId) {
+        try {
+            const response = await fetch(`/api/containers/${containerId}/stop`, { method: 'POST' });
+            if (response.ok) {
+                showNotification('Container wurde gestoppt', 'success');
+                setTimeout(() => loadContainers(), 1000);
+            } else {
+                throw new Error('Fehler beim Stoppen');
+            }
+        } catch (error) {
+            showNotification('Fehler beim Stoppen des Containers', 'error');
+        }
+    }
+
+    async function pauseContainer(containerId) {
+        try {
+            const response = await fetch(`/api/containers/${containerId}/pause`, { method: 'POST' });
+            if (response.ok) {
+                showNotification('Container wurde pausiert', 'success');
+                setTimeout(() => loadContainers(), 1000);
+            } else {
+                throw new Error('Fehler beim Pausieren');
+            }
+        } catch (error) {
+            showNotification('Fehler beim Pausieren des Containers', 'error');
+        }
+    }
+
+    async function unpauseContainer(containerId) {
+        try {
+            const response = await fetch(`/api/containers/${containerId}/unpause`, { method: 'POST' });
+            if (response.ok) {
+                showNotification('Container wurde fortgesetzt', 'success');
+                setTimeout(() => loadContainers(), 1000);
+            } else {
+                throw new Error('Fehler beim Fortsetzen');
+            }
+        } catch (error) {
+            showNotification('Fehler beim Fortsetzen des Containers', 'error');
+        }
+    }
+
+    async function removeContainer(containerId) {
+        if (!confirm('Sind Sie sicher, dass Sie diesen Container löschen möchten?')) {
+            return;
+        }
+        
+        try {
+            const response = await fetch(`/api/containers/${containerId}`, { method: 'DELETE' });
+            if (response.ok) {
+                showNotification('Container wurde gelöscht', 'success');
+                loadContainers();
+            } else {
+                throw new Error('Fehler beim Löschen');
+            }
+        } catch (error) {
+            showNotification('Fehler beim Löschen des Containers', 'error');
+        }
+    }
+
+    // Show container logs
+    async function showContainerLogs(containerId, containerName) {
+        currentLogsContainer = containerId;
+        const modal = new bootstrap.Modal(document.getElementById('containerLogsModal'));
+        document.querySelector('#containerLogsModal .modal-title').textContent = `Logs - ${containerName}`;
+        
+        modal.show();
+        await loadContainerLogs(containerId);
+    }
+
+    async function loadContainerLogs(containerId) {
+        const logsContent = document.getElementById('containerLogsContent');
+        logsContent.innerHTML = '<div class="text-center"><i class="fas fa-spinner fa-spin"></i> Logs werden geladen...</div>';
+        
+        try {
+            const response = await fetch(`/api/containers/${containerId}/logs`);
+            if (response.ok) {
+                const logs = await response.text();
+                logsContent.innerHTML = `<pre>${logs || 'Keine Logs verfügbar'}</pre>`;
+                logsContent.scrollTop = logsContent.scrollHeight;
+            } else {
+                throw new Error('Fehler beim Laden der Logs');
+            }
+        } catch (error) {
+            logsContent.innerHTML = '<div class="text-danger">Fehler beim Laden der Logs</div>';
+        }
+    }
+
+    function refreshLogs() {
+        if (currentLogsContainer) {
+            loadContainerLogs(currentLogsContainer);
+        }
+    }
+
+    // Show create container modal
+    function showCreateContainerModal() {
+        const modal = new bootstrap.Modal(document.getElementById('createContainerModal'));
+        modal.show();
+    }
+
+    // Create new container
+    async function createContainer() {
+        const form = document.getElementById('createContainerForm');
+        const formData = new FormData(form);
+        
+        const containerData = {
+            name: document.getElementById('containerName').value,
+            image: document.getElementById('containerImage').value,
+            ports: document.getElementById('containerPorts').value,
+            env_vars: document.getElementById('containerEnvVars').value,
+            volumes: document.getElementById('containerVolumes').value,
+            auto_start: document.getElementById('autoStart').checked
+        };
+        
+        try {
+            const response = await fetch('/api/containers', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(containerData)
+            });
+            
+            if (response.ok) {
+                showNotification('Container wurde erstellt', 'success');
+                bootstrap.Modal.getInstance(document.getElementById('createContainerModal')).hide();
+                form.reset();
+                loadContainers();
+            } else {
+                throw new Error('Fehler beim Erstellen');
+            }
+        } catch (error) {
+            showNotification('Fehler beim Erstellen des Containers', 'error');
+        }
+    }
+
+    // Show error state
+    function showError() {
+        const loading = document.getElementById('containersLoading');
+        const error = document.getElementById('containersError');
+        const grid = document.getElementById('containersGrid');
+        
+        if (loading) loading.classList.add('d-none');
+        if (error) error.classList.remove('d-none');
+        if (grid) grid.classList.add('d-none');
+    }
+
+    // Refresh containers
+    function refreshContainers() {
+        loadContainers();
+    }
+
+    // Notification system
+    function showNotification(message, type = 'info') {
+        const alertClass = type === 'success' ? 'alert-success' : type === 'error' ? 'alert-danger' : 'alert-info';
+        const iconClass = type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle';
+        
+        const notification = document.createElement('div');
+        notification.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
+        notification.style.cssText = 'top: 100px; right: 2rem; z-index: 1050; min-width: 300px; font-size: 1rem;';
+        notification.innerHTML = `
+            <i class="fas ${iconClass} me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        document.body.appendChild(notification);
+        
+        setTimeout(() => {
+            if (notification.parentNode) {
+                notification.remove();
+            }
+        }, 5000);
+    }
+</script>
+{% endblock %}

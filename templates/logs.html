@@ -1,0 +1,297 @@
+{% extends "base_modern.html" %}
+
+{% block title %}{{ t('system_logs') or 'System Logs' }} - PyDocker{% endblock %}
+
+{% block extra_css %}
+.log-card {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    margin-bottom: 2rem;
+}
+
+.log-header {
+    background: linear-gradient(135deg, var(--python-blue), var(--python-dark-blue));
+    color: white;
+    border-radius: 12px 12px 0 0;
+    padding: 1rem 1.5rem;
+}
+
+.log-content {
+    max-height: 400px;
+    overflow-y: auto;
+    background-color: #1e1e1e;
+    color: #f8f9fa;
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+    line-height: 1.4;
+    padding: 1rem;
+    border-radius: 0 0 12px 12px;
+}
+
+.log-line {
+    padding: 0.2rem 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.log-line:last-child {
+    border-bottom: none;
+}
+
+.log-level-INFO {
+    color: #28a745;
+}
+
+.log-level-WARNING {
+    color: #ffc107;
+}
+
+.log-level-ERROR {
+    color: #dc3545;
+}
+
+.log-level-DEBUG {
+    color: #17a2b8;
+}
+
+.log-level-CRITICAL {
+    color: #fd7e14;
+    font-weight: bold;
+}
+
+.log-stats {
+    background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.log-controls {
+    background: var(--python-yellow);
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 2rem;
+}
+
+.refresh-btn {
+    background: linear-gradient(135deg, var(--python-blue), var(--python-dark-blue));
+    border: none;
+    color: white;
+    transition: all 0.3s ease;
+}
+
+.refresh-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(55, 118, 171, 0.3);
+}
+
+.clear-btn {
+    background: linear-gradient(135deg, #dc3545, #c82333);
+    border: none;
+    color: white;
+    transition: all 0.3s ease;
+}
+
+.clear-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(220, 53, 69, 0.3);
+}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="page-header text-center mb-4">
+        <h1><i class="fas fa-file-alt me-3"></i>{{ t('system_logs') or 'System Logs' }}</h1>
+        <p class="lead">{{ t('monitor_system_activity') or 'Überwachen Sie die Systemaktivität und Debugging-Informationen' }}</p>
+    </div>
+
+    <!-- Log Controls -->
+    <div class="log-controls">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <h5 class="mb-0 text-dark">
+                    <i class="fas fa-cogs me-2"></i>{{ t('log_controls') or 'Log-Kontrollen' }}
+                </h5>
+            </div>
+            <div class="col-md-6 text-md-end">
+                <button class="btn refresh-btn me-2" onclick="location.reload()">
+                    <i class="fas fa-sync-alt me-2"></i>{{ t('refresh') or 'Aktualisieren' }}
+                </button>
+                <button class="btn clear-btn" onclick="confirmClearLogs()">
+                    <i class="fas fa-trash me-2"></i>{{ t('clear_logs') or 'Logs löschen' }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Log Statistics -->
+    {% if log_files %}
+    <div class="log-stats">
+        <div class="row">
+            <div class="col-md-3 text-center">
+                <div class="stat-number text-primary">{{ log_files|length }}</div>
+                <div class="stat-label">{{ t('active_log_files') or 'Aktive Log-Dateien' }}</div>
+            </div>
+            <div class="col-md-3 text-center">
+                <div class="stat-number text-success">
+                    {{ log_files.get('application', {}).get('lines', [])|length + 
+                       log_files.get('docker', {}).get('lines', [])|length + 
+                       log_files.get('security', {}).get('lines', [])|length }}
+                </div>
+                <div class="stat-label">{{ t('total_log_entries') or 'Gesamt Log-Einträge' }}</div>
+            </div>
+            <div class="col-md-3 text-center">
+                <div class="stat-number text-warning">
+                    {{ log_files.get('errors', {}).get('lines', [])|length }}
+                </div>
+                <div class="stat-label">{{ t('error_entries') or 'Fehler-Einträge' }}</div>
+            </div>
+            <div class="col-md-3 text-center">
+                <div class="stat-number text-info">
+                    {{ (log_files.get('application', {}).get('size', 0) + 
+                        log_files.get('errors', {}).get('size', 0) + 
+                        log_files.get('docker', {}).get('size', 0) + 
+                        log_files.get('security', {}).get('size', 0)) // 1024 }}
+                </div>
+                <div class="stat-label">{{ t('total_size_kb') or 'Gesamtgröße (KB)' }}</div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Log Files -->
+    {% if log_files %}
+        {% for log_type, log_data in log_files.items() %}
+        <div class="log-card">
+            <div class="log-header">
+                <div class="row align-items-center">
+                    <div class="col">
+                        <h5 class="mb-0">
+                            {% if log_type == 'application' %}
+                                <i class="fas fa-desktop me-2"></i>{{ t('application_log') or 'Anwendungs-Log' }}
+                            {% elif log_type == 'errors' %}
+                                <i class="fas fa-exclamation-triangle me-2"></i>{{ t('error_log') or 'Fehler-Log' }}
+                            {% elif log_type == 'docker' %}
+                                <i class="fab fa-docker me-2"></i>{{ t('docker_operations') or 'Docker-Operationen' }}
+                            {% elif log_type == 'security' %}
+                                <i class="fas fa-shield-alt me-2"></i>{{ t('security_log') or 'Sicherheits-Log' }}
+                            {% else %}
+                                <i class="fas fa-file me-2"></i>{{ log_data.name }}
+                            {% endif %}
+                        </h5>
+                    </div>
+                    <div class="col-auto">
+                        <span class="badge bg-light text-dark">
+                            {{ log_data.lines|length }} {{ t('entries') or 'Einträge' }}
+                        </span>
+                        <span class="badge bg-light text-dark ms-1">
+                            {{ (log_data.size / 1024)|round(1) }} KB
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div class="log-content" id="log-{{ log_type }}">
+                {% if log_data.lines %}
+                    {% for line in log_data.lines %}
+                        <div class="log-line">
+                            {% set line_text = line.strip() %}
+                            {% if 'ERROR' in line_text %}
+                                <span class="log-level-ERROR">{{ line_text }}</span>
+                            {% elif 'WARNING' in line_text %}
+                                <span class="log-level-WARNING">{{ line_text }}</span>
+                            {% elif 'INFO' in line_text %}
+                                <span class="log-level-INFO">{{ line_text }}</span>
+                            {% elif 'DEBUG' in line_text %}
+                                <span class="log-level-DEBUG">{{ line_text }}</span>
+                            {% elif 'CRITICAL' in line_text %}
+                                <span class="log-level-CRITICAL">{{ line_text }}</span>
+                            {% else %}
+                                {{ line_text }}
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center text-muted py-4">
+                        <i class="fas fa-inbox fa-2x mb-3"></i>
+                        <p>{{ t('no_log_entries') or 'Keine Log-Einträge gefunden' }}</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+    <div class="text-center py-5">
+        <i class="fas fa-folder-open fa-3x text-muted mb-3"></i>
+        <h4 class="text-muted">{{ t('no_logs_available') or 'Keine Logs verfügbar' }}</h4>
+        <p class="text-muted">{{ t('logs_not_found') or 'Log-Dateien wurden nicht gefunden oder sind noch nicht erstellt worden.' }}</p>
+    </div>
+    {% endif %}
+
+    <!-- Back to Dashboard -->
+    <div class="text-center mt-4">
+        <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-lg">
+            <i class="fas fa-arrow-left me-2"></i>{{ t('back_to_dashboard') }}
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-scroll to bottom of log containers
+    const logContainers = document.querySelectorAll('.log-content');
+    logContainers.forEach(container => {
+        container.scrollTop = container.scrollHeight;
+    });
+    
+    // Auto-refresh every 30 seconds
+    let autoRefresh = setInterval(() => {
+        location.reload();
+    }, 30000);
+    
+    // Stop auto-refresh when user is actively viewing
+    let userActivity = false;
+    document.addEventListener('mousemove', () => {
+        userActivity = true;
+        clearInterval(autoRefresh);
+        
+        // Restart auto-refresh after 5 seconds of inactivity
+        setTimeout(() => {
+            if (!userActivity) {
+                autoRefresh = setInterval(() => {
+                    location.reload();
+                }, 30000);
+            }
+        }, 5000);
+        
+        setTimeout(() => {
+            userActivity = false;
+        }, 5000);
+    });
+});
+
+function confirmClearLogs() {
+    if (confirm('{{ t("confirm_clear_logs") or "Sind Sie sicher, dass Sie alle Logs löschen möchten?" }}')) {
+        fetch('/api/clear-logs', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('{{ t("error_clearing_logs") or "Fehler beim Löschen der Logs" }}');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('{{ t("error_clearing_logs") or "Fehler beim Löschen der Logs" }}');
+        });
+    }
+}
+</script>
+{% endblock %}

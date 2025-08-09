@@ -1,0 +1,676 @@
+{% extends "base_modern.html" %}
+
+{% block title %}{{ t('dockerhub_search') or 'Docker Hub Search' }} - PyDocker{% endblock %}
+
+{% block extra_css %}
+.dockerhub-card {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    margin-bottom: 1.5rem;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dockerhub-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 15px rgba(0, 0, 0, 0.15);
+}
+
+.image-header {
+    background: linear-gradient(135deg, var(--python-blue), var(--python-dark-blue));
+    color: white;
+    border-radius: 12px 12px 0 0;
+    padding: 1rem 1.5rem;
+}
+
+.official-badge {
+    background: linear-gradient(135deg, #28a745, #20c997);
+    color: white;
+    padding: 0.2rem 0.6rem;
+    border-radius: 12px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.automated-badge {
+    background: linear-gradient(135deg, #007bff, #0056b3);
+    color: white;
+    padding: 0.2rem 0.6rem;
+    border-radius: 12px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.search-bar {
+    background: var(--python-yellow);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.category-card {
+    background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+    border-radius: 12px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    transition: all 0.3s ease;
+}
+
+.category-card:hover {
+    background: linear-gradient(135deg, #e9ecef, #dee2e6);
+    transform: translateY(-1px);
+}
+
+.category-title {
+    color: var(--python-dark-blue);
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.image-tag {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    padding: 0.2rem 0.5rem;
+    border-radius: 8px;
+    font-size: 0.7rem;
+    margin: 0.1rem;
+    display: inline-block;
+}
+
+.stats-info {
+    color: #6c757d;
+    font-size: 0.85rem;
+}
+
+.action-btn {
+    margin: 0.25rem;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.btn-pull {
+    background: linear-gradient(135deg, var(--python-blue), var(--python-dark-blue));
+    border: none;
+    color: white;
+}
+
+.btn-pull:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(55, 118, 171, 0.3);
+}
+
+.btn-deploy {
+    background: linear-gradient(135deg, #28a745, #20c997);
+    border: none;
+    color: white;
+}
+
+.btn-deploy:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(40, 167, 69, 0.3);
+}
+
+.loading-spinner {
+    display: none;
+    text-align: center;
+    padding: 2rem;
+}
+
+.no-results {
+    text-align: center;
+    padding: 3rem;
+    color: #6c757d;
+}
+
+.popular-section {
+    background: linear-gradient(135deg, #e3f2fd, #bbdefb);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="page-header text-center mb-4">
+        <h1><i class="fab fa-docker me-3"></i>{{ t('dockerhub_search') or 'Docker Hub Search' }}</h1>
+        <p class="lead">{{ t('dockerhub_desc') or 'Suchen und deployen Sie Images direkt von Docker Hub' }}</p>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="search-bar">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-search"></i></span>
+                    <input type="text" id="searchInput" class="form-control form-control-lg" 
+                           placeholder="{{ t('search_images') or 'Suchen Sie nach Docker Images...' }}"
+                           onkeyup="handleSearchKeypress(event)">
+                    <button class="btn btn-primary btn-lg" onclick="searchImages()">
+                        <i class="fas fa-search me-2"></i>{{ t('search') or 'Suchen' }}
+                    </button>
+                </div>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <div class="text-dark">
+                    <small><i class="fas fa-info-circle me-1"></i>{{ t('search_hint') or 'z.B. nginx, mysql, python' }}</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Popular Images -->
+    <div class="popular-section">
+        <h5 class="text-dark mb-3">
+            <i class="fas fa-star me-2"></i>{{ t('popular_images') or 'Beliebte Images' }}
+        </h5>
+        <div class="row" id="popularImages">
+            <!-- Popular images werden per AJAX geladen -->
+            <div class="col-12 text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">{{ t('loading') or 'Lädt...' }}</span>
+                </div>
+                <p class="mt-2 text-muted">{{ t('loading_popular') or 'Lade beliebte Images...' }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Categories -->
+    <div class="row mb-4" id="categoriesSection">
+        <!-- Categories werden per AJAX geladen -->
+        <div class="col-12 text-center">
+            <div class="spinner-border text-secondary" role="status">
+                <span class="visually-hidden">{{ t('loading') or 'Lädt...' }}</span>
+            </div>
+            <p class="mt-2 text-muted">{{ t('loading_categories') or 'Lade Kategorien...' }}</p>
+        </div>
+    </div>
+
+    <!-- Search Results -->
+    <div id="searchResults" style="display: none;">
+        <h5 class="mb-3">
+            <i class="fas fa-search me-2"></i>{{ t('search_results') or 'Suchergebnisse' }}
+            <span id="resultCount" class="text-muted"></span>
+        </h5>
+        <div id="resultsContainer" class="row"></div>
+    </div>
+
+    <!-- Loading Spinner -->
+    <div id="loadingSpinner" class="loading-spinner">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">{{ t('loading') or 'Lädt...' }}</span>
+        </div>
+        <p class="mt-2 text-muted">{{ t('searching_dockerhub') or 'Durchsuche Docker Hub...' }}</p>
+    </div>
+
+    <!-- No Results -->
+    <div id="noResults" class="no-results" style="display: none;">
+        <i class="fab fa-docker fa-3x text-muted mb-3"></i>
+        <h5 class="text-muted">{{ t('no_results') or 'Keine Ergebnisse gefunden' }}</h5>
+        <p class="text-muted">{{ t('try_different_search') or 'Versuchen Sie einen anderen Suchbegriff' }}</p>
+    </div>
+
+    <!-- Back to Dashboard -->
+    <div class="text-center mt-4">
+        <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-lg">
+            <i class="fas fa-arrow-left me-2"></i>{{ t('back_to_dashboard') }}
+        </a>
+    </div>
+</div>
+
+<!-- Deploy Modal -->
+<div class="modal fade" id="deployModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-rocket me-2"></i>{{ t('deploy_container') or 'Container deployen' }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="deployForm">
+                    <input type="hidden" id="deployImageName">
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">{{ t('image') or 'Image' }}</label>
+                                <input type="text" class="form-control" id="deployImageDisplay" readonly>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">{{ t('tag') or 'Tag' }}</label>
+                                <select class="form-select" id="deployTag">
+                                    <option value="latest">latest</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">{{ t('container_name') or 'Container-Name' }}</label>
+                        <input type="text" class="form-control" id="deployContainerName" 
+                               placeholder="{{ t('auto_generated') or 'Automatisch generiert' }}">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">{{ t('ports') or 'Ports' }} <small class="text-muted">(Format: 8080:80)</small></label>
+                        <input type="text" class="form-control" id="deployPorts" 
+                               placeholder="{{ t('port_example') or 'z.B. 8080:80, 443:443' }}">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">{{ t('environment_vars') or 'Umgebungsvariablen' }} <small class="text-muted">(Format: KEY=value)</small></label>
+                        <textarea class="form-control" id="deployEnvironment" rows="3" 
+                                  placeholder="{{ t('env_example') or 'z.B. MYSQL_ROOT_PASSWORD=secret' }}"></textarea>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">{{ t('volumes') or 'Volumes' }} <small class="text-muted">(Format: host:container)</small></label>
+                        <textarea class="form-control" id="deployVolumes" rows="2" 
+                                  placeholder="{{ t('volume_example') or 'z.B. /host/path:/container/path' }}"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    {{ t('cancel') or 'Abbrechen' }}
+                </button>
+                <button type="button" class="btn btn-primary" onclick="deployContainer()">
+                    <i class="fas fa-rocket me-2"></i>{{ t('deploy') or 'Deploy' }}
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentSearchResults = [];
+
+// Seite lädt sofort, beliebte Images und Kategorien werden im Hintergrund geladen
+document.addEventListener('DOMContentLoaded', function() {
+    loadPopularImages();
+    loadCategories();
+});
+
+function loadPopularImages() {
+    fetch('/api/dockerhub/popular', { credentials: 'same-origin' })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            displayPopularImages(data.images);
+        } else {
+            document.getElementById('popularImages').innerHTML = 
+                '<div class="col-12 text-center text-muted"><p>{{ t("error_loading_popular") or "Fehler beim Laden der beliebten Images" }}</p></div>';
+        }
+    })
+    .catch(error => {
+        console.error('Error loading popular images:', error);
+        document.getElementById('popularImages').innerHTML = 
+            '<div class="col-12 text-center text-muted"><p>{{ t("error_loading_popular") or "Fehler beim Laden der beliebten Images" }}</p></div>';
+    });
+}
+
+function loadCategories() {
+    fetch('/api/dockerhub/categories', { credentials: 'same-origin' })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            displayCategories(data.categories);
+        } else {
+            document.getElementById('categoriesSection').innerHTML = 
+                '<div class="col-12 text-center text-muted"><p>{{ t("error_loading_categories") or "Fehler beim Laden der Kategorien" }}</p></div>';
+        }
+    })
+    .catch(error => {
+        console.error('Error loading categories:', error);
+        document.getElementById('categoriesSection').innerHTML = 
+            '<div class="col-12 text-center text-muted"><p>{{ t("error_loading_categories") or "Fehler beim Laden der Kategorien" }}</p></div>';
+    });
+}
+
+function displayPopularImages(images) {
+    const container = document.getElementById('popularImages');
+    container.innerHTML = '';
+    
+    images.forEach(image => {
+        const col = document.createElement('div');
+        col.className = 'col-lg-3 col-md-4 col-sm-6 mb-3';
+        
+        col.innerHTML = `
+            <div class="card h-100">
+                <div class="card-body text-center">
+                    <h6 class="card-title">
+                        ${image.official ? '<span class="official-badge me-1">Official</span>' : ''}
+                        ${image.name}
+                    </h6>
+                    <p class="card-text small text-muted">${image.description.substring(0, 60)}...</p>
+                    <div class="stats-info mb-2">
+                        <i class="fas fa-star text-warning"></i> ${image.stars.toLocaleString()}
+                        <i class="fas fa-download text-info ms-2"></i> ${image.pulls}
+                    </div>
+                    <button class="btn btn-sm btn-outline-primary" onclick="quickDeploy('${image.name}', 'latest')">
+                        <i class="fas fa-rocket me-1"></i>{{ t('quick_deploy') or 'Schnell Deploy' }}
+                    </button>
+                </div>
+            </div>
+        `;
+        
+        container.appendChild(col);
+    });
+}
+
+function displayCategories(categories) {
+    const container = document.getElementById('categoriesSection');
+    container.innerHTML = '';
+    
+    Object.entries(categories).forEach(([category, images]) => {
+        const col = document.createElement('div');
+        col.className = 'col-lg-3 col-md-4 col-sm-6 mb-3';
+        
+        col.innerHTML = `
+            <div class="category-card" onclick="searchCategory('${images[0]}')">
+                <div class="category-title">${category}</div>
+                <div class="small text-muted">
+                    ${images.slice(0, 3).join(', ')}${images.length > 3 ? '...' : ''}
+                </div>
+            </div>
+        `;
+        
+        container.appendChild(col);
+    });
+}
+
+function handleSearchKeypress(event) {
+    if (event.key === 'Enter') {
+        searchImages();
+    }
+}
+
+function searchImages() {
+    const query = document.getElementById('searchInput').value.trim();
+    if (!query) {
+        alert('{{ t("enter_search_term") or "Bitte geben Sie einen Suchbegriff ein" }}');
+        return;
+    }
+    
+    showLoading(true);
+    hideResults();
+    
+    fetch(`/api/dockerhub/search?q=${encodeURIComponent(query)}&limit=25`, {
+        credentials: 'same-origin'
+    })
+    .then(response => response.json())
+    .then(data => {
+        showLoading(false);
+        
+        if (data.success) {
+            displayResults(data.results, query);
+        } else {
+            showNoResults();
+            alert('{{ t("search_error") or "Suchfehler" }}: ' + data.error);
+        }
+    })
+    .catch(error => {
+        showLoading(false);
+        showNoResults();
+        console.error('Error:', error);
+        alert('{{ t("search_error") or "Suchfehler" }}');
+    });
+}
+
+function searchCategory(categoryQuery) {
+    document.getElementById('searchInput').value = categoryQuery.split(' OR ')[0];
+    searchImages();
+}
+
+function displayResults(results, query) {
+    currentSearchResults = results;
+    const container = document.getElementById('resultsContainer');
+    const searchResults = document.getElementById('searchResults');
+    const resultCount = document.getElementById('resultCount');
+    
+    container.innerHTML = '';
+    
+    if (results.length === 0) {
+        showNoResults();
+        return;
+    }
+    
+    resultCount.textContent = `(${results.length} {{ t("results") or "Ergebnisse" }})`;
+    
+    results.forEach(image => {
+        const card = createImageCard(image);
+        container.appendChild(card);
+    });
+    
+    searchResults.style.display = 'block';
+}
+
+function createImageCard(image) {
+    const col = document.createElement('div');
+    col.className = 'col-xl-4 col-lg-6 col-md-12 mb-4';
+    
+    const formatSize = (bytes) => {
+        if (!bytes) return 'Unknown';
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(1024));
+        return Math.round((bytes / Math.pow(1024, i)) * 100) / 100 + ' ' + sizes[i];
+    };
+    
+    col.innerHTML = `
+        <div class="dockerhub-card">
+            <div class="image-header">
+                <div class="row align-items-center">
+                    <div class="col">
+                        <h6 class="mb-0">
+                            ${image.official ? '<span class="official-badge me-2">Official</span>' : ''}
+                            ${image.automated ? '<span class="automated-badge me-2">Automated</span>' : ''}
+                            ${image.name}
+                        </h6>
+                        <small class="text-light">${image.tags.length} {{ t("tags") or "Tags" }}</small>
+                    </div>
+                    <div class="col-auto">
+                        <a href="${image.hub_url}" target="_blank" class="btn btn-sm btn-outline-light">
+                            <i class="fas fa-external-link-alt"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card-body">
+                <p class="text-muted small mb-3">${image.description}</p>
+                
+                <div class="mb-3">
+                    <div class="stats-info">
+                        <i class="fas fa-star text-warning"></i> ${image.stars}
+                        <i class="fas fa-download text-info ms-3"></i> ${image.pulls.toLocaleString()}
+                        <i class="fas fa-hdd text-secondary ms-3"></i> ${formatSize(image.size)}
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <small class="text-muted">{{ t("available_tags") or "Verfügbare Tags:" }}</small><br>
+                    ${image.tags.slice(0, 5).map(tag => 
+                        `<span class="badge bg-secondary me-1 mb-1">${tag}</span>`
+                    ).join('')}
+                    ${image.tags.length > 5 ? '<span class="text-muted small">...</span>' : ''}
+                </div>
+                
+                <div class="text-center">
+                    <button class="btn btn-sm btn-pull action-btn" onclick="pullImage('${image.name}', 'latest')">
+                        <i class="fas fa-download me-1"></i>{{ t("pull") or "Pull" }}
+                    </button>
+                    <button class="btn btn-sm btn-deploy action-btn" onclick="showDeployModal('${image.name}', ${JSON.stringify(image.tags).replace(/"/g, '&quot;')})">
+                        <i class="fas fa-rocket me-1"></i>{{ t("deploy") or "Deploy" }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    `;
+    
+    return col;
+}
+
+function pullImage(imageName, tag) {
+    if (!confirm(`{{ t("confirm_pull") or "Image pullen?" }} ${imageName}:${tag}`)) {
+        return;
+    }
+    
+    fetch('/api/dockerhub/pull', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image_name: imageName, tag: tag })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('{{ t("pull_success") or "Image erfolgreich gepullt!" }}');
+        } else {
+            alert('{{ t("pull_error") or "Pull-Fehler" }}: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('{{ t("pull_error") or "Pull-Fehler" }}');
+    });
+}
+
+function showDeployModal(imageName, tags) {
+    document.getElementById('deployImageName').value = imageName;
+    document.getElementById('deployImageDisplay').value = imageName;
+    
+    const tagSelect = document.getElementById('deployTag');
+    tagSelect.innerHTML = '';
+    
+    tags.forEach(tag => {
+        const option = document.createElement('option');
+        option.value = tag;
+        option.textContent = tag;
+        tagSelect.appendChild(option);
+    });
+    
+    const modal = new bootstrap.Modal(document.getElementById('deployModal'));
+    modal.show();
+}
+
+function quickDeploy(imageName, tag) {
+    if (!confirm(`{{ t("confirm_quick_deploy") or "Container schnell deployen?" }} ${imageName}:${tag}`)) {
+        return;
+    }
+    
+    fetch('/api/dockerhub/deploy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            image_name: imageName,
+            tag: tag,
+            ports: {},
+            environment: {},
+            volumes: {}
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('{{ t("deploy_success") or "Container erfolgreich deployed!" }}');
+        } else {
+            alert('{{ t("deploy_error") or "Deploy-Fehler" }}: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('{{ t("deploy_error") or "Deploy-Fehler" }}');
+    });
+}
+
+function deployContainer() {
+    const imageName = document.getElementById('deployImageName').value;
+    const tag = document.getElementById('deployTag').value;
+    const containerName = document.getElementById('deployContainerName').value;
+    const portsStr = document.getElementById('deployPorts').value;
+    const envStr = document.getElementById('deployEnvironment').value;
+    const volumesStr = document.getElementById('deployVolumes').value;
+    
+    // Parse ports
+    const ports = {};
+    if (portsStr.trim()) {
+        portsStr.split(',').forEach(portMap => {
+            const [host, container] = portMap.trim().split(':');
+            if (host && container) {
+                ports[container] = host;
+            }
+        });
+    }
+    
+    // Parse environment
+    const environment = {};
+    if (envStr.trim()) {
+        envStr.split('\n').forEach(line => {
+            const [key, value] = line.trim().split('=');
+            if (key && value) {
+                environment[key] = value;
+            }
+        });
+    }
+    
+    // Parse volumes
+    const volumes = {};
+    if (volumesStr.trim()) {
+        volumesStr.split('\n').forEach(line => {
+            const [host, container] = line.trim().split(':');
+            if (host && container) {
+                volumes[host] = { 'bind': container, 'mode': 'rw' };
+            }
+        });
+    }
+    
+    fetch('/api/dockerhub/deploy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            image_name: imageName,
+            tag: tag,
+            container_name: containerName || null,
+            ports: ports,
+            environment: environment,
+            volumes: volumes
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            bootstrap.Modal.getInstance(document.getElementById('deployModal')).hide();
+            alert('{{ t("deploy_success") or "Container erfolgreich deployed!" }}');
+        } else {
+            alert('{{ t("deploy_error") or "Deploy-Fehler" }}: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('{{ t("deploy_error") or "Deploy-Fehler" }}');
+    });
+}
+
+function showLoading(show) {
+    document.getElementById('loadingSpinner').style.display = show ? 'block' : 'none';
+}
+
+function hideResults() {
+    document.getElementById('searchResults').style.display = 'none';
+    document.getElementById('noResults').style.display = 'none';
+}
+
+function showNoResults() {
+    document.getElementById('noResults').style.display = 'block';
+    document.getElementById('searchResults').style.display = 'none';
+}
+</script>
+{% endblock %}

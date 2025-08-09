@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>PyDocker Frontend Test</title>
+    <script>
+        async function testAPIs() {
+            console.log('Testing PyDocker APIs...');
+            
+            try {
+                // Test Stats API
+                const statsResponse = await fetch('/api/stats', { credentials: 'same-origin' });
+                console.log('Stats API:', statsResponse.status, await statsResponse.text());
+                
+                // Test System API
+                const systemResponse = await fetch('/api/system', { credentials: 'same-origin' });
+                console.log('System API:', systemResponse.status, await systemResponse.text());
+                
+                // Test Containers API
+                const containersResponse = await fetch('/api/containers', { credentials: 'same-origin' });
+                console.log('Containers API:', containersResponse.status, await containersResponse.text());
+                
+                // Test Docker Hub Popular
+                const hubResponse = await fetch('/api/dockerhub/popular', { credentials: 'same-origin' });
+                console.log('Docker Hub Popular API:', hubResponse.status, await hubResponse.text());
+                
+            } catch (error) {
+                console.error('Error testing APIs:', error);
+            }
+        }
+        
+        window.onload = () => {
+            testAPIs();
+        };
+    </script>
+</head>
+<body>
+    <h1>PyDocker Frontend Test</h1>
+    <p>Check browser console for API test results.</p>
+    <button onclick="testAPIs()">Test APIs</button>
+</body>
+</html>

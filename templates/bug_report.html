@@ -1,0 +1,138 @@
+{% extends "base_modern.html" %}
+
+{% block title %}Bug melden - PyDocker{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="page-header text-center mb-5">
+        <h1><i class="fas fa-bug me-3"></i>Bug melden</h1>
+        <p class="lead">Helfen Sie uns, PyDocker zu verbessern</p>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-4">
+                    <div class="alert alert-info d-flex align-items-start" role="alert">
+                        <i class="fas fa-info-circle me-2 mt-1"></i>
+                        <div>
+                            <strong>Hinweis:</strong> Sie werden zum externen Bug-Tracker weitergeleitet. 
+                            Die unten angezeigten Systeminformationen können beim Bug-Report hilfreich sein.
+                        </div>
+                    </div>
+
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <div class="card bg-light border-0 h-100">
+                                <div class="card-body">
+                                    <h6 class="card-title text-primary">
+                                        <i class="fas fa-laptop me-2"></i>System Information
+                                    </h6>
+                                    <ul class="list-unstyled mb-0">
+                                        <li><strong>OS:</strong> {{ system_info.os }}</li>
+                                        <li><strong>Architektur:</strong> {{ system_info.architecture }}</li>
+                                        <li><strong>Python:</strong> {{ system_info.python_version }}</li>
+                                        <li><strong>Hostname:</strong> {{ system_info.hostname }}</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card bg-light border-0 h-100">
+                                <div class="card-body">
+                                    <h6 class="card-title text-primary">
+                                        <i class="fas fa-docker me-2"></i>Docker Information
+                                    </h6>
+                                    <ul class="list-unstyled mb-0">
+                                        <li><strong>Docker Version:</strong> {{ docker_info.version }}</li>
+                                        <li><strong>Container:</strong> {{ docker_info.containers }}</li>
+                                        <li><strong>Images:</strong> {{ docker_info.images }}</li>
+                                        <li><strong>Status:</strong> 
+                                            <span class="badge {% if docker_info.status == 'Running' %}bg-success{% else %}bg-danger{% endif %}">
+                                                {{ docker_info.status }}
+                                            </span>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card bg-warning bg-opacity-10 border-warning border-opacity-25 mb-4">
+                        <div class="card-body">
+                            <h6 class="card-title text-warning">
+                                <i class="fas fa-clipboard me-2"></i>Kopieren Sie diese Informationen
+                            </h6>
+                            <div class="row">
+                                <div class="col">
+                                    <textarea class="form-control" rows="8" readonly onclick="this.select()">PyDocker Bug Report
+
+System Information:
+- OS: {{ system_info.os }}
+- Architektur: {{ system_info.architecture }}
+- Python: {{ system_info.python_version }}
+- Hostname: {{ system_info.hostname }}
+
+Docker Information:
+- Docker Version: {{ docker_info.version }}
+- Container: {{ docker_info.containers }}
+- Images: {{ docker_info.images }}
+- Status: {{ docker_info.status }}
+
+PyDocker Version: 1.0.0
+Report Time: {{ current_time }}
+
+Bug Description:
+[Bitte beschreiben Sie hier den Bug detailliert]
+
+Steps to Reproduce:
+1. [Schritt 1]
+2. [Schritt 2]
+3. [Schritt 3]
+
+Expected Behavior:
+[Was sollte passieren]
+
+Actual Behavior:
+[Was passiert tatsächlich]</textarea>
+                                </div>
+                            </div>
+                            <small class="text-muted">
+                                <i class="fas fa-mouse-pointer me-1"></i>
+                                Klicken Sie in das Textfeld und drücken Sie Strg+A und Strg+C zum Kopieren
+                            </small>
+                        </div>
+                    </div>
+
+                    <div class="text-center">
+                        <a href="https://bug.pyengine.de/program/4/submit_bug" target="_blank" class="btn btn-primary btn-lg me-3">
+                            <i class="fas fa-external-link-alt me-2"></i>Bug Tracker öffnen
+                        </a>
+                        <a href="/" class="btn btn-secondary btn-lg">
+                            <i class="fas fa-arrow-left me-2"></i>Zurück zum Dashboard
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-select textarea content when clicked
+    const textarea = document.querySelector('textarea');
+    if (textarea) {
+        textarea.addEventListener('click', function() {
+            this.select();
+        });
+        
+        textarea.addEventListener('focus', function() {
+            this.select();
+        });
+    }
+});
+</script>
+{% endblock %}

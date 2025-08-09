@@ -1,0 +1,497 @@
+{% extends "base_modern.html" %}
+
+{% block title %}{{ t('relay_server') or 'Relay Server' }} - PyDocker{% endblock %}
+
+{% block extra_css %}
+.relay-card {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    margin-bottom: 1.5rem;
+}
+
+.relay-header {
+    background: linear-gradient(135deg, var(--python-blue), var(--python-dark-blue));
+    color: white;
+    border-radius: 12px 12px 0 0;
+    padding: 1.5rem;
+}
+
+.status-indicator {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 0.5rem;
+}
+
+.status-running {
+    background: #28a745;
+    box-shadow: 0 0 10px rgba(40, 167, 69, 0.5);
+}
+
+.status-stopped {
+    background: #dc3545;
+}
+
+.connection-info {
+    background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.token-display {
+    background: #1e1e1e;
+    color: #f8f9fa;
+    font-family: 'Courier New', monospace;
+    padding: 1rem;
+    border-radius: 8px;
+    word-break: break-all;
+    font-size: 0.9rem;
+}
+
+.action-btn {
+    margin: 0.25rem;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.btn-start {
+    background: linear-gradient(135deg, #28a745, #20c997);
+    border: none;
+    color: white;
+}
+
+.btn-start:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(40, 167, 69, 0.3);
+}
+
+.btn-stop {
+    background: linear-gradient(135deg, #dc3545, #c82333);
+    border: none;
+    color: white;
+}
+
+.btn-stop:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(220, 53, 69, 0.3);
+}
+
+.btn-copy {
+    background: linear-gradient(135deg, var(--python-blue), var(--python-dark-blue));
+    border: none;
+    color: white;
+}
+
+.btn-copy:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(55, 118, 171, 0.3);
+}
+
+.client-example {
+    background: #1e1e1e;
+    color: #f8f9fa;
+    border-radius: 8px;
+    padding: 1rem;
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+    overflow-x: auto;
+}
+
+.feature-list {
+    list-style: none;
+    padding: 0;
+}
+
+.feature-list li {
+    padding: 0.5rem 0;
+    color: #6c757d;
+}
+
+.feature-list li i {
+    color: var(--python-blue);
+    margin-right: 0.5rem;
+    width: 16px;
+}
+
+.websocket-status {
+    display: inline-block;
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.ws-connected {
+    background: linear-gradient(135deg, #28a745, #20c997);
+    color: white;
+}
+
+.ws-disconnected {
+    background: linear-gradient(135deg, #6c757d, #495057);
+    color: white;
+}
+
+.ws-connecting {
+    background: linear-gradient(135deg, #ffc107, #fd7e14);
+    color: white;
+}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="page-header text-center mb-4">
+        <h1><i class="fas fa-broadcast-tower me-3"></i>{{ t('relay_server') or 'Docker Relay Server' }}</h1>
+        <p class="lead">{{ t('relay_server_desc') or 'Fernverwaltung von Docker-Containern über WebSocket-Verbindungen' }}</p>
+    </div>
+
+    <!-- Server Status -->
+    <div class="relay-card">
+        <div class="relay-header">
+            <div class="row align-items-center">
+                <div class="col">
+                    <h5 class="mb-0">
+                        <span class="status-indicator" id="statusIndicator"></span>
+                        {{ t('server_status') or 'Server-Status' }}
+                    </h5>
+                    <small class="text-light" id="statusText">{{ t('checking_status') or 'Status wird geprüft...' }}</small>
+                </div>
+                <div class="col-auto">
+                    <span class="websocket-status" id="wsStatus">{{ t('disconnected') or 'Getrennt' }}</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card-body">
+            <div class="text-center">
+                <button class="btn btn-start action-btn" id="startBtn" onclick="startRelayServer()">
+                    <i class="fas fa-play me-2"></i>{{ t('start_server') or 'Server starten' }}
+                </button>
+                <button class="btn btn-stop action-btn" id="stopBtn" onclick="stopRelayServer()" style="display: none;">
+                    <i class="fas fa-stop me-2"></i>{{ t('stop_server') or 'Server stoppen' }}
+                </button>
+                <button class="btn btn-outline-info action-btn" onclick="refreshToken()">
+                    <i class="fas fa-sync me-2"></i>{{ t('refresh_token') or 'Token aktualisieren' }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Connection Info -->
+    <div class="connection-info">
+        <h5 class="text-dark mb-3">
+            <i class="fas fa-plug me-2"></i>{{ t('connection_info') or 'Verbindungsinfo' }}
+        </h5>
+        
+        <div class="row">
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label text-dark">{{ t('websocket_url') or 'WebSocket-URL:' }}</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="websocketUrl" value="ws://localhost:8765" readonly>
+                        <button class="btn btn-copy" onclick="copyToClipboard('websocketUrl')">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label class="form-label text-dark">{{ t('auth_token') or 'Authentifizierungs-Token:' }}</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="authToken" readonly>
+                        <button class="btn btn-copy" onclick="copyToClipboard('authToken')">
+                            <i class="fas fa-copy"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="mb-3">
+            <label class="form-label text-dark">{{ t('token_expires') or 'Token gültig bis:' }}</label>
+            <div id="tokenExpiry" class="text-muted">-</div>
+        </div>
+    </div>
+
+    <!-- Features -->
+    <div class="row">
+        <div class="col-md-6">
+            <div class="relay-card">
+                <div class="card-header bg-primary text-white">
+                    <h6 class="mb-0">
+                        <i class="fas fa-list me-2"></i>{{ t('available_features') or 'Verfügbare Features' }}
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <ul class="feature-list">
+                        <li><i class="fas fa-cube"></i>{{ t('container_management') or 'Container-Verwaltung' }}</li>
+                        <li><i class="fas fa-layer-group"></i>{{ t('image_listing') or 'Image-Auflistung' }}</li>
+                        <li><i class="fas fa-file-alt"></i>{{ t('log_access') or 'Log-Zugriff' }}</li>
+                        <li><i class="fas fa-chart-bar"></i>{{ t('system_stats') or 'System-Statistiken' }}</li>
+                        <li><i class="fas fa-shield-alt"></i>{{ t('secure_auth') or 'Sichere Authentifizierung' }}</li>
+                        <li><i class="fas fa-clock"></i>{{ t('real_time') or 'Echtzeitüberwachung' }}</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="relay-card">
+                <div class="card-header bg-success text-white">
+                    <h6 class="mb-0">
+                        <i class="fas fa-code me-2"></i>{{ t('client_example') or 'Client-Beispiel' }}
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="client-example">
+<pre>const ws = new WebSocket('<span id="exampleUrl">ws://localhost:8765</span>');
+
+ws.onopen = () => {
+  // Authentifizierung
+  ws.send(JSON.stringify({
+    type: 'auth',
+    token: '<span id="exampleToken">TOKEN_HIER</span>',
+    permissions: ['containers', 'images', 'logs', 'stats']
+  }));
+};
+
+ws.onmessage = (event) => {
+  const data = JSON.parse(event.data);
+  console.log('Received:', data);
+};
+
+// Container auflisten
+ws.send(JSON.stringify({
+  type: 'list_containers'
+}));</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Test Connection -->
+    <div class="relay-card">
+        <div class="card-header bg-warning text-dark">
+            <h6 class="mb-0">
+                <i class="fas fa-vial me-2"></i>{{ t('test_connection') or 'Verbindung testen' }}
+            </h6>
+        </div>
+        <div class="card-body">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <p class="mb-0">{{ t('test_connection_desc') or 'Testen Sie die WebSocket-Verbindung zum Relay Server' }}</p>
+                </div>
+                <div class="col-md-4 text-md-end">
+                    <button class="btn btn-warning" onclick="testConnection()">
+                        <i class="fas fa-plug me-2"></i>{{ t('test_now') or 'Jetzt testen' }}
+                    </button>
+                </div>
+            </div>
+            
+            <div id="testResult" style="display: none;" class="mt-3">
+                <div class="alert" id="testAlert"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Back to Dashboard -->
+    <div class="text-center mt-4">
+        <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-lg">
+            <i class="fas fa-arrow-left me-2"></i>{{ t('back_to_dashboard') }}
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let websocket = null;
+let statusCheckInterval = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+    checkServerStatus();
+    refreshToken();
+    
+    // Status alle 10 Sekunden prüfen
+    statusCheckInterval = setInterval(checkServerStatus, 10000);
+});
+
+function checkServerStatus() {
+    // Vereinfachte Status-Prüfung über WebSocket-Verbindung
+    if (websocket && websocket.readyState === WebSocket.OPEN) {
+        updateStatus('running', '{{ t("server_running") or "Server läuft" }}');
+    } else {
+        updateStatus('stopped', '{{ t("server_stopped") or "Server gestoppt" }}');
+    }
+}
+
+function updateStatus(status, text) {
+    const indicator = document.getElementById('statusIndicator');
+    const statusText = document.getElementById('statusText');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    
+    if (status === 'running') {
+        indicator.className = 'status-indicator status-running';
+        startBtn.style.display = 'none';
+        stopBtn.style.display = 'inline-block';
+    } else {
+        indicator.className = 'status-indicator status-stopped';
+        startBtn.style.display = 'inline-block';
+        stopBtn.style.display = 'none';
+    }
+    
+    statusText.textContent = text;
+}
+
+function startRelayServer() {
+    fetch('/api/relay/start', { method: 'POST' })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            setTimeout(() => {
+                testConnection();
+                checkServerStatus();
+            }, 3000);
+        } else {
+            alert('{{ t("start_error") or "Start-Fehler" }}: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('{{ t("start_error") or "Start-Fehler" }}');
+    });
+}
+
+function stopRelayServer() {
+    if (websocket) {
+        websocket.close();
+    }
+    updateStatus('stopped', '{{ t("server_stopped") or "Server gestoppt" }}');
+}
+
+function refreshToken() {
+    fetch('/api/relay/token')
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById('authToken').value = data.token;
+            document.getElementById('exampleToken').textContent = data.token;
+            
+            const expiry = new Date(Date.now() + data.expires_in * 1000);
+            document.getElementById('tokenExpiry').textContent = expiry.toLocaleString();
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+    });
+}
+
+function copyToClipboard(elementId) {
+    const element = document.getElementById(elementId);
+    element.select();
+    document.execCommand('copy');
+    
+    // Feedback anzeigen
+    const button = element.nextElementSibling;
+    const originalText = button.innerHTML;
+    button.innerHTML = '<i class="fas fa-check"></i>';
+    setTimeout(() => {
+        button.innerHTML = originalText;
+    }, 1000);
+}
+
+function testConnection() {
+    const wsUrl = document.getElementById('websocketUrl').value;
+    const token = document.getElementById('authToken').value;
+    const testResult = document.getElementById('testResult');
+    const testAlert = document.getElementById('testAlert');
+    
+    if (!token) {
+        showTestResult('{{ t("no_token") or "Kein Token verfügbar" }}', 'danger');
+        return;
+    }
+    
+    try {
+        if (websocket) {
+            websocket.close();
+        }
+        
+        websocket = new WebSocket(wsUrl);
+        
+        websocket.onopen = () => {
+            updateWSStatus('connecting');
+            
+            // Authentifizierung senden
+            websocket.send(JSON.stringify({
+                type: 'auth',
+                token: token,
+                permissions: ['containers', 'images', 'logs', 'stats']
+            }));
+        };
+        
+        websocket.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            
+            if (data.type === 'auth_success') {
+                updateWSStatus('connected');
+                showTestResult('{{ t("connection_success") or "Verbindung erfolgreich!" }}', 'success');
+            } else if (data.type === 'error') {
+                updateWSStatus('disconnected');
+                showTestResult('{{ t("auth_error") or "Authentifizierungsfehler" }}: ' + data.message, 'danger');
+            }
+        };
+        
+        websocket.onerror = () => {
+            updateWSStatus('disconnected');
+            showTestResult('{{ t("connection_error") or "Verbindungsfehler" }}', 'danger');
+        };
+        
+        websocket.onclose = () => {
+            updateWSStatus('disconnected');
+        };
+        
+    } catch (error) {
+        updateWSStatus('disconnected');
+        showTestResult('{{ t("connection_error") or "Verbindungsfehler" }}: ' + error.message, 'danger');
+    }
+}
+
+function updateWSStatus(status) {
+    const wsStatus = document.getElementById('wsStatus');
+    
+    switch (status) {
+        case 'connected':
+            wsStatus.className = 'websocket-status ws-connected';
+            wsStatus.textContent = '{{ t("connected") or "Verbunden" }}';
+            break;
+        case 'connecting':
+            wsStatus.className = 'websocket-status ws-connecting';
+            wsStatus.textContent = '{{ t("connecting") or "Verbinden..." }}';
+            break;
+        default:
+            wsStatus.className = 'websocket-status ws-disconnected';
+            wsStatus.textContent = '{{ t("disconnected") or "Getrennt" }}';
+    }
+}
+
+function showTestResult(message, type) {
+    const testResult = document.getElementById('testResult');
+    const testAlert = document.getElementById('testAlert');
+    
+    testAlert.className = `alert alert-${type}`;
+    testAlert.textContent = message;
+    testResult.style.display = 'block';
+    
+    setTimeout(() => {
+        testResult.style.display = 'none';
+    }, 5000);
+}
+</script>
+{% endblock %}

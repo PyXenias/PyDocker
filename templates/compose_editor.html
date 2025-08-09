@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="{{ current_language }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ t('compose_editor_title') }} - PyDocker</title>
+    <link href="{{ url_for('static', filename='css/modern-dashboard.css') }}" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/monokai.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/yaml/yaml.min.js"></script>
+    <style>
+        .editor-container {
+            height: 500px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            overflow: hidden;
+            margin: 20px 0;
+        }
+        
+        .CodeMirror {
+            height: 100%;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 14px;
+        }
+        
+        .editor-toolbar {
+            background: #f8f9fa;
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .btn-group {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .compose-form {
+            max-width: 100%;
+            margin: 0 auto;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+        }
+        
+        .btn-primary {
+            background: #007bff;
+            color: white;
+        }
+        
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-warning {
+            background: #ffc107;
+            color: black;
+        }
+        
+        .alert {
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        
+        .alert-success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        
+        .alert-danger {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        
+        .template-selector {
+            margin-bottom: 20px;
+        }
+        
+        .template-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .template-btn {
+            padding: 8px 15px;
+            background: #e9ecef;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .template-btn:hover {
+            background: #dee2e6;
+        }
+    </style>
+    box-shadow: 0 4px 12px rgba(40, 167, 69, 0.3);
+}
+
+.btn-validate {
+    background: linear-gradient(135deg, var(--python-blue), var(--python-dark-blue));
+    border: none;
+    color: white;
+}
+
+.btn-validate:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(55, 118, 171, 0.3);
+}
+
+.validation-result {
+    border-radius: 8px;
+    padding: 1rem;
+    margin-top: 1rem;
+    display: none;
+}
+
+.validation-success {
+    background: linear-gradient(135deg, #d4edda, #c3e6cb);
+    border: 1px solid #c3e6cb;
+    color: #155724;
+}
+
+.validation-error {
+    background: linear-gradient(135deg, #f8d7da, #f1b0b7);
+    border: 1px solid #f1b0b7;
+    color: #721c24;
+}
+
+.template-info {
+    background: linear-gradient(135deg, #e2e3e5, #d6d8db);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.template-info h6 {
+    color: var(--python-dark-blue);
+    margin-bottom: 1rem;
+}
+
+.template-features {
+    list-style: none;
+    padding: 0;
+}
+
+.template-features li {
+    padding: 0.25rem 0;
+    color: #6c757d;
+}
+
+.template-features li i {
+    color: var(--python-blue);
+    margin-right: 0.5rem;
+}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="page-header text-center mb-4">
+        <h1>
+            <i class="fas fa-edit me-3"></i>
+            {% if mode == 'create' %}
+                {{ t('create_compose') or 'Neue Compose-Datei erstellen' }}
+            {% else %}
+                {{ t('edit_compose') or 'Compose-Datei bearbeiten' }}: {{ compose_name }}
+            {% endif %}
+        </h1>
+        <p class="lead">{{ t('compose_editor_desc') or 'Erstellen und bearbeiten Sie Docker Compose-Dateien mit Syntax-Highlighting' }}</p>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <h5 class="mb-0 text-dark">
+                    <i class="fas fa-tools me-2"></i>{{ t('editor_tools') or 'Editor-Tools' }}
+                </h5>
+            </div>
+            <div class="col-md-6 text-md-end">
+                <button class="btn btn-validate action-btn" onclick="validateYAML()">
+                    <i class="fas fa-check me-2"></i>{{ t('validate') or 'Validieren' }}
+                </button>
+                <button class="btn btn-save action-btn" onclick="saveCompose()">
+                    <i class="fas fa-save me-2"></i>{{ t('save') or 'Speichern' }}
+                </button>
+                <a href="{{ url_for('compose_management') }}" class="btn btn-outline-secondary action-btn">
+                    <i class="fas fa-arrow-left me-2"></i>{{ t('back') or 'Zurück' }}
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Template Info (nur im Create-Modus) -->
+    {% if mode == 'create' and template_type %}
+    <div class="template-info">
+        <div class="row">
+            <div class="col-md-8">
+                <h6>
+                    <i class="fas fa-info-circle me-2"></i>
+                    {{ t('template_info') or 'Template-Informationen' }}: 
+                    <span class="text-primary">{{ template_type|title }}</span>
+                </h6>
+                
+                {% if template_type == 'web' %}
+                <ul class="template-features">
+                    <li><i class="fas fa-globe"></i>Nginx Web Server auf Port 80</li>
+                    <li><i class="fas fa-folder"></i>HTML-Dateien in ./html Verzeichnis</li>
+                    <li><i class="fas fa-network-wired"></i>Isoliertes Netzwerk</li>
+                </ul>
+                {% elif template_type == 'database' %}
+                <ul class="template-features">
+                    <li><i class="fas fa-database"></i>MySQL 8.0 Datenbank</li>
+                    <li><i class="fas fa-key"></i>Vorkonfigurierte Benutzer und Passwörter</li>
+                    <li><i class="fas fa-hdd"></i>Persistente Daten mit Volume</li>
+                </ul>
+                {% elif template_type == 'monitoring' %}
+                <ul class="template-features">
+                    <li><i class="fas fa-chart-line"></i>Prometheus für Metriken</li>
+                    <li><i class="fas fa-tachometer-alt"></i>Grafana Dashboard</li>
+                    <li><i class="fas fa-network-wired"></i>Vorkonfiguriertes Monitoring-Netzwerk</li>
+                </ul>
+                {% elif template_type == 'wordpress' %}
+                <ul class="template-features">
+                    <li><i class="fab fa-wordpress"></i>WordPress mit MySQL</li>
+                    <li><i class="fas fa-link"></i>Automatische Datenbankverbindung</li>
+                    <li><i class="fas fa-hdd"></i>Persistente Daten für WordPress und MySQL</li>
+                </ul>
+                {% endif %}
+            </div>
+            <div class="col-md-4 text-center">
+                <div class="p-3">
+                    <i class="fas fa-{{ 'globe' if template_type == 'web' else 'database' if template_type == 'database' else 'chart-line' if template_type == 'monitoring' else 'wordpress' }} fa-3x text-primary mb-2"></i>
+                    <p class="text-muted">{{ t('ready_to_deploy') or 'Bereit für Deployment' }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Editor -->
+    <div class="editor-container">
+        <div class="editor-header">
+            <div class="row align-items-center">
+                <div class="col">
+                    <h5 class="mb-0">
+                        <i class="fab fa-docker me-2"></i>
+                        {% if mode == 'create' %}
+                            {{ t('new_compose_file') or 'Neue Compose-Datei' }}
+                        {% else %}
+                            {{ compose_name }}.yml
+                        {% endif %}
+                    </h5>
+                </div>
+                <div class="col-auto">
+                    <small class="text-light">
+                        <i class="fas fa-code me-1"></i>YAML
+                    </small>
+                </div>
+            </div>
+        </div>
+        
+        <textarea id="composeEditor">{{ template_content }}</textarea>
+    </div>
+
+    <!-- Validation Result -->
+    <div id="validationResult" class="validation-result"></div>
+
+    <!-- File Name Input (nur im Create-Modus) -->
+    {% if mode == 'create' %}
+    <div class="mt-4">
+        <div class="row">
+            <div class="col-md-6 mx-auto">
+                <div class="card">
+                    <div class="card-header">
+                        <h6 class="mb-0">
+                            <i class="fas fa-file me-2"></i>{{ t('file_name') or 'Dateiname' }}
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="input-group">
+                            <input type="text" id="composeName" class="form-control" 
+                                   placeholder="{{ t('enter_file_name') or 'Dateiname eingeben' }}" 
+                                   value="my-compose">
+                            <span class="input-group-text">.yml</span>
+                        </div>
+                        <small class="text-muted">{{ t('file_name_hint') or 'Nur Buchstaben, Zahlen, Bindestriche und Unterstriche erlaubt' }}</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/yaml/yaml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
+
+<script>
+let editor;
+
+// Warte bis DOM geladen ist
+document.addEventListener('DOMContentLoaded', function() {
+    // CodeMirror Editor initialisieren
+    const textarea = document.getElementById('composeEditor');
+    if (textarea) {
+        editor = CodeMirror.fromTextArea(textarea, {
+            mode: 'yaml',
+            theme: 'monokai',
+            lineNumbers: true,
+            indentUnit: 2,
+            tabSize: 2,
+            indentWithTabs: false,
+            lineWrapping: true,
+            foldGutter: true,
+            gutters: ["CodeMirror-linenumbers", "CodeMirror-foldgutter"],
+            autoCloseBrackets: true,
+            matchBrackets: true,
+            extraKeys: {
+                "Ctrl-S": function() { saveCompose(); },
+                "Tab": function(cm) {
+                    if (cm.somethingSelected()) {
+                        cm.indentSelection("add");
+                    } else {
+                        cm.replaceSelection("  ");
+                    }
+                }
+            }
+        });
+        
+        // Editor aktualisieren nach Initialisierung
+        setTimeout(() => {
+            editor.refresh();
+            editor.focus();
+        }, 100);
+    }
+});
+
+// YAML Validierung
+function validateYAML() {
+    const content = editor.getValue();
+    const resultDiv = document.getElementById('validationResult');
+    
+    try {
+        jsyaml.load(content);
+        showValidationResult('{{ t("validation_success") or "YAML ist gültig!" }}', 'success');
+    } catch (error) {
+        showValidationResult('{{ t("validation_error") or "YAML-Fehler" }}: ' + error.message, 'error');
+    }
+}
+
+function showValidationResult(message, type) {
+    const resultDiv = document.getElementById('validationResult');
+    resultDiv.className = `validation-result validation-${type}`;
+    resultDiv.innerHTML = `
+        <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-triangle'} me-2"></i>
+        ${message}
+    `;
+    resultDiv.style.display = 'block';
+    
+    // Nach 5 Sekunden ausblenden
+    setTimeout(() => {
+        resultDiv.style.display = 'none';
+    }, 5000);
+}
+
+// Speichern
+function saveCompose() {
+    const content = editor.getValue();
+    
+    {% if mode == 'create' %}
+    const name = document.getElementById('composeName').value.trim();
+    
+    if (!name) {
+        alert('{{ t("name_required") or "Bitte geben Sie einen Dateinamen ein" }}');
+        return;
+    }
+    
+    if (!/^[a-zA-Z0-9_-]+$/.test(name)) {
+        alert('{{ t("invalid_name") or "Ungültiger Dateiname. Nur Buchstaben, Zahlen, Bindestriche und Unterstriche erlaubt." }}');
+        return;
+    }
+    {% else %}
+    const name = '{{ compose_name }}';
+    {% endif %}
+    
+    if (!content.trim()) {
+        alert('{{ t("content_required") or "Bitte geben Sie Content ein" }}');
+        return;
+    }
+    
+    // Validierung vor dem Speichern
+    try {
+        jsyaml.load(content);
+    } catch (error) {
+        if (!confirm('{{ t("invalid_yaml_save") or "YAML ist ungültig. Trotzdem speichern?" }}')) {
+            return;
+        }
+    }
+    
+    // Speichern
+    fetch('/compose/save', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            name: name,
+            content: content
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showValidationResult('{{ t("save_success") or "Erfolgreich gespeichert!" }}', 'success');
+            {% if mode == 'create' %}
+            setTimeout(() => {
+                window.location.href = '{{ url_for("compose_management") }}';
+            }, 1500);
+            {% endif %}
+        } else {
+            showValidationResult('{{ t("save_error") or "Speicherfehler" }}: ' + data.message, 'error');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showValidationResult('{{ t("save_error") or "Speicherfehler" }}', 'error');
+    });
+}
+
+// Keyboard Shortcuts Info
+document.addEventListener('keydown', function(e) {
+    if (e.ctrlKey && e.key === 's') {
+        e.preventDefault();
+        saveCompose();
+    }
+});
+
+// Auto-save (alle 30 Sekunden)
+setInterval(() => {
+    {% if mode == 'edit' %}
+    const content = editor.getValue();
+    if (content.trim()) {
+        // Stiller Auto-save ohne UI-Feedback
+        fetch('/compose/save', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                name: '{{ compose_name }}',
+                content: content
+            })
+        }).catch(() => {}); // Fehler ignorieren
+    }
+    {% endif %}
+}, 30000);
+
+// Editor Focus
+editor.focus();
+</script>
+{% endblock %}

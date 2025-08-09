@@ -1,0 +1,467 @@
+{% extends "base_modern.html" %}
+
+{% block title %}{{ t('compose_management') or 'Compose Management' }} - PyDocker{% endblock %}
+
+{% block extra_css %}
+.compose-card {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    margin-bottom: 1.5rem;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.compose-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 15px rgba(0, 0, 0, 0.15);
+}
+
+.compose-header {
+    background: linear-gradient(135deg, var(--python-blue), var(--python-dark-blue));
+    color: white;
+    border-radius: 12px 12px 0 0;
+    padding: 1rem 1.5rem;
+}
+
+.status-badge {
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.status-running {
+    background: linear-gradient(135deg, #28a745, #20c997);
+    color: white;
+}
+
+.status-stopped {
+    background: linear-gradient(135deg, #6c757d, #495057);
+    color: white;
+}
+
+.status-partial {
+    background: linear-gradient(135deg, #ffc107, #fd7e14);
+    color: white;
+}
+
+.status-unknown {
+    background: linear-gradient(135deg, #dc3545, #c82333);
+    color: white;
+}
+
+.action-btn {
+    margin: 0.25rem;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.btn-deploy {
+    background: linear-gradient(135deg, #28a745, #20c997);
+    border: none;
+    color: white;
+}
+
+.btn-deploy:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(40, 167, 69, 0.3);
+}
+
+.btn-stop {
+    background: linear-gradient(135deg, #dc3545, #c82333);
+    border: none;
+    color: white;
+}
+
+.btn-stop:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(220, 53, 69, 0.3);
+}
+
+.btn-edit {
+    background: linear-gradient(135deg, var(--python-blue), var(--python-dark-blue));
+    border: none;
+    color: white;
+}
+
+.btn-edit:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(55, 118, 171, 0.3);
+}
+
+.upload-area {
+    border: 2px dashed var(--python-blue);
+    border-radius: 12px;
+    padding: 2rem;
+    text-align: center;
+    background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+    transition: all 0.3s ease;
+}
+
+.upload-area:hover {
+    border-color: var(--python-dark-blue);
+    background: linear-gradient(135deg, #e9ecef, #dee2e6);
+}
+
+.upload-area.dragover {
+    border-color: var(--python-yellow);
+    background: linear-gradient(135deg, #fff3cd, #ffeeba);
+}
+
+.quick-actions {
+    background: var(--python-yellow);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.template-btn {
+    background: linear-gradient(135deg, var(--python-blue), var(--python-dark-blue));
+    border: none;
+    color: white;
+    margin: 0.25rem;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.template-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(55, 118, 171, 0.3);
+}
+
+.service-tag {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    padding: 0.2rem 0.5rem;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    margin: 0.1rem;
+    display: inline-block;
+}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="page-header text-center mb-4">
+        <h1><i class="fab fa-docker me-3"></i>{{ t('compose_management') or 'Docker Compose Management' }}</h1>
+        <p class="lead">{{ t('manage_compose_files') or 'Verwalten Sie Docker Compose Files und Stacks' }}</p>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="quick-actions">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <h5 class="mb-0 text-dark">
+                    <i class="fas fa-rocket me-2"></i>{{ t('quick_actions') or 'Schnellaktionen' }}
+                </h5>
+            </div>
+            <div class="col-md-6 text-md-end">
+                <a href="{{ url_for('compose_create') }}" class="btn template-btn">
+                    <i class="fas fa-plus me-2"></i>{{ t('new_compose') or 'Neue Compose-Datei' }}
+                </a>
+                <button class="btn template-btn" onclick="showUploadModal()">
+                    <i class="fas fa-upload me-2"></i>{{ t('upload_compose') or 'Upload Compose' }}
+                </button>
+            </div>
+        </div>
+        
+        <div class="row mt-3">
+            <div class="col-12">
+                <p class="text-dark mb-2">{{ t('quick_templates') or 'Schnelle Templates:' }}</p>
+                <a href="{{ url_for('compose_create') }}?template=web" class="btn btn-sm template-btn">
+                    <i class="fas fa-globe me-1"></i>Web Server
+                </a>
+                <a href="{{ url_for('compose_create') }}?template=database" class="btn btn-sm template-btn">
+                    <i class="fas fa-database me-1"></i>Database
+                </a>
+                <a href="{{ url_for('compose_create') }}?template=monitoring" class="btn btn-sm template-btn">
+                    <i class="fas fa-chart-line me-1"></i>Monitoring
+                </a>
+                <a href="{{ url_for('compose_create') }}?template=wordpress" class="btn btn-sm template-btn">
+                    <i class="fab fa-wordpress me-1"></i>WordPress
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Compose Files -->
+    {% if compose_files %}
+        <div class="row">
+            {% for compose in compose_files %}
+            <div class="col-xl-4 col-lg-6 col-md-12 mb-4">
+                <div class="compose-card">
+                    <div class="compose-header">
+                        <div class="row align-items-center">
+                            <div class="col">
+                                <h6 class="mb-0">
+                                    <i class="fab fa-docker me-2"></i>{{ compose.name }}
+                                </h6>
+                                <small class="text-light">{{ compose.service_count }} {{ t('services') or 'Services' }}</small>
+                            </div>
+                            <div class="col-auto">
+                                <span class="status-badge status-{{ compose.status }}">
+                                    {{ compose.status.upper() }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card-body">
+                        <!-- Services -->
+                        <div class="mb-3">
+                            <small class="text-muted">{{ t('services') or 'Services:' }}</small><br>
+                            {% for service in compose.services %}
+                                <span class="badge bg-secondary me-1 mb-1">{{ service }}</span>
+                            {% endfor %}
+                        </div>
+                        
+                        <!-- File Info -->
+                        <div class="mb-3">
+                            <small class="text-muted d-block">
+                                <i class="fas fa-file me-1"></i>{{ (compose.size / 1024)|round(1) }} KB
+                            </small>
+                            <small class="text-muted d-block">
+                                <i class="fas fa-clock me-1"></i>{{ moment(compose.modified * 1000).fromNow() }}
+                            </small>
+                        </div>
+                        
+                        <!-- Actions -->
+                        <div class="text-center">
+                            {% if compose.status == 'stopped' or compose.status == 'unknown' %}
+                                <button class="btn btn-sm btn-deploy action-btn" onclick="deployStack('{{ compose.name }}')">
+                                    <i class="fas fa-play me-1"></i>{{ t('deploy') or 'Deploy' }}
+                                </button>
+                            {% else %}
+                                <button class="btn btn-sm btn-stop action-btn" onclick="stopStack('{{ compose.name }}')">
+                                    <i class="fas fa-stop me-1"></i>{{ t('stop') or 'Stop' }}
+                                </button>
+                            {% endif %}
+                            
+                            <a href="{{ url_for('compose_edit', name=compose.name) }}" class="btn btn-sm btn-edit action-btn">
+                                <i class="fas fa-edit me-1"></i>{{ t('edit') or 'Edit' }}
+                            </a>
+                            
+                            <button class="btn btn-sm btn-outline-info action-btn" onclick="showLogs('{{ compose.name }}')">
+                                <i class="fas fa-file-alt me-1"></i>{{ t('logs') or 'Logs' }}
+                            </button>
+                            
+                            <button class="btn btn-sm btn-outline-danger action-btn" onclick="deleteCompose('{{ compose.name }}')">
+                                <i class="fas fa-trash me-1"></i>{{ t('delete') or 'Delete' }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="text-center py-5">
+            <i class="fab fa-docker fa-4x text-muted mb-3"></i>
+            <h4 class="text-muted">{{ t('no_compose_files') or 'Keine Compose-Dateien gefunden' }}</h4>
+            <p class="text-muted">{{ t('create_first_compose') or 'Erstellen Sie Ihre erste Docker Compose-Datei' }}</p>
+            <a href="{{ url_for('compose_create') }}" class="btn btn-primary btn-lg">
+                <i class="fas fa-plus me-2"></i>{{ t('create_compose') or 'Compose-Datei erstellen' }}
+            </a>
+        </div>
+    {% endif %}
+
+    <!-- Back to Dashboard -->
+    <div class="text-center mt-4">
+        <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-lg">
+            <i class="fas fa-arrow-left me-2"></i>{{ t('back_to_dashboard') }}
+        </a>
+    </div>
+</div>
+
+<!-- Upload Modal -->
+<div class="modal fade" id="uploadModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-upload me-2"></i>{{ t('upload_compose') or 'Compose-Datei hochladen' }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="upload-area" id="uploadArea">
+                    <i class="fas fa-cloud-upload-alt fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">{{ t('drag_drop_files') or 'Ziehen Sie Dateien hierher oder klicken Sie zum Auswählen' }}</p>
+                    <input type="file" id="fileInput" accept=".yml,.yaml" style="display: none;">
+                    <button class="btn btn-outline-primary" onclick="document.getElementById('fileInput').click()">
+                        <i class="fas fa-folder-open me-2"></i>{{ t('select_file') or 'Datei auswählen' }}
+                    </button>
+                </div>
+                
+                <div id="uploadProgress" style="display: none;">
+                    <div class="progress mt-3">
+                        <div class="progress-bar" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Logs Modal -->
+<div class="modal fade" id="logsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-file-alt me-2"></i>{{ t('stack_logs') or 'Stack Logs' }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <pre id="logsContent" style="background: #1e1e1e; color: #f8f9fa; padding: 1rem; border-radius: 8px; max-height: 400px; overflow-y: auto;"></pre>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
+<script>
+// Upload Modal
+function showUploadModal() {
+    const modal = new bootstrap.Modal(document.getElementById('uploadModal'));
+    modal.show();
+}
+
+// File Upload Handling
+document.getElementById('fileInput').addEventListener('change', function(e) {
+    if (e.target.files.length > 0) {
+        uploadFile(e.target.files[0]);
+    }
+});
+
+// Drag and Drop
+const uploadArea = document.getElementById('uploadArea');
+
+uploadArea.addEventListener('dragover', function(e) {
+    e.preventDefault();
+    uploadArea.classList.add('dragover');
+});
+
+uploadArea.addEventListener('dragleave', function(e) {
+    e.preventDefault();
+    uploadArea.classList.remove('dragover');
+});
+
+uploadArea.addEventListener('drop', function(e) {
+    e.preventDefault();
+    uploadArea.classList.remove('dragover');
+    
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+        uploadFile(files[0]);
+    }
+});
+
+function uploadFile(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    document.getElementById('uploadProgress').style.display = 'block';
+    
+    fetch('/compose/upload', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('{{ t("upload_error") or "Upload-Fehler" }}: ' + data.error);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('{{ t("upload_error") or "Upload-Fehler" }}');
+    })
+    .finally(() => {
+        document.getElementById('uploadProgress').style.display = 'none';
+        bootstrap.Modal.getInstance(document.getElementById('uploadModal')).hide();
+    });
+}
+
+// Stack Actions
+function deployStack(name) {
+    if (confirm('{{ t("confirm_deploy") or "Stack deployen?" }}')) {
+        fetch(`/compose/deploy/${name}`, { method: 'POST' })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('{{ t("deploy_error") or "Deploy-Fehler" }}: ' + (data.error || 'Unbekannter Fehler'));
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('{{ t("deploy_error") or "Deploy-Fehler" }}');
+        });
+    }
+}
+
+function stopStack(name) {
+    if (confirm('{{ t("confirm_stop") or "Stack stoppen?" }}')) {
+        fetch(`/compose/stop/${name}`, { method: 'POST' })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('{{ t("stop_error") or "Stop-Fehler" }}: ' + (data.error || 'Unbekannter Fehler'));
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('{{ t("stop_error") or "Stop-Fehler" }}');
+        });
+    }
+}
+
+function showLogs(name) {
+    fetch(`/compose/logs/${name}`)
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            document.getElementById('logsContent').textContent = data.logs || '{{ t("no_logs") or "Keine Logs verfügbar" }}';
+            const modal = new bootstrap.Modal(document.getElementById('logsModal'));
+            modal.show();
+        } else {
+            alert('{{ t("logs_error") or "Logs-Fehler" }}: ' + (data.error || 'Unbekannter Fehler'));
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('{{ t("logs_error") or "Logs-Fehler" }}');
+    });
+}
+
+function deleteCompose(name) {
+    if (confirm('{{ t("confirm_delete") or "Compose-Datei löschen? Dies kann nicht rückgängig gemacht werden." }}')) {
+        fetch(`/compose/delete/${name}`, { method: 'POST' })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('{{ t("delete_error") or "Lösch-Fehler" }}: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('{{ t("delete_error") or "Lösch-Fehler" }}');
+        });
+    }
+}
+</script>
+{% endblock %}

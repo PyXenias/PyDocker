@@ -1,0 +1,527 @@
+{% extends "base_modern.html" %}
+
+{% block title %}{{ t('dashboard') }}{% endblock %}
+
+{% block extra_css %}
+.overview-card {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s ease;
+}
+
+.overview-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+.overview-card .card-body {
+    padding: 1.5rem;
+}
+
+.overview-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    color: white;
+}
+
+.overview-number {
+    font-size: 2.25rem;
+    font-weight: 700;
+    color: var(--python-blue);
+    line-height: 1;
+}
+
+.overview-label {
+    font-size: 0.9rem;
+    color: #6c757d;
+    font-weight: 500;
+}
+
+.activity-card .list-group-item {
+    border: none;
+    border-bottom: 1px solid #e9ecef;
+    padding: 1rem;
+}
+
+.activity-card .list-group-item:last-child {
+    border-bottom: none;
+}
+
+.container-card {
+    border-left: 4px solid transparent;
+    transition: all 0.3s ease;
+}
+
+.container-card.running {
+    border-left-color: #28a745;
+}
+
+.container-card.stopped {
+    border-left-color: #dc3545;
+}
+
+.container-card:hover {
+    border-left-width: 6px;
+}
+
+.quick-action-btn {
+    border-radius: 8px;
+    padding: 0.75rem 1.5rem;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.quick-action-btn:hover {
+    transform: translateY(-1px);
+}
+
+.stat-progress {
+    height: 6px;
+    background-color: #e9ecef;
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 0.5rem;
+}
+
+.stat-progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--python-blue), var(--python-yellow));
+    transition: width 0.5s ease;
+}
+
+.system-info-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid #f1f3f4;
+}
+
+.system-info-item:last-child {
+    border-bottom: none;
+}
+
+.system-info-label {
+    font-weight: 600;
+    color: #495057;
+}
+
+.system-info-value {
+    color: var(--python-blue);
+    font-weight: 500;
+}
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- Page Header -->
+        <div class="page-header d-flex justify-content-between align-items-center">
+            <div>
+                <h1>{{ t('dashboard_title') }}</h1>
+                <p>{{ t('dashboard_subtitle') }}</p>
+            </div>
+            <button class="btn btn-secondary refresh-btn" onclick="refreshData()">
+                <i class="fas fa-sync-alt me-2"></i>
+                {{ t('refresh') or 'Aktualisieren' }}
+            </button>
+        </div>
+
+        <!-- System Overview Cards -->
+        <div class="row mb-4">
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card overview-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="overview-icon me-3" style="background: linear-gradient(135deg, #28a745, #20c997);">
+                            <i class="fab fa-docker"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="overview-number" id="runningContainers">0</div>
+                            <div class="overview-label">{{ t('running_containers') }}</div>
+                            <div class="stat-progress">
+                                <div class="stat-progress-bar" id="runningProgress" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card overview-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="overview-icon me-3" style="background: linear-gradient(135deg, #6f42c1, #6610f2);">
+                            <i class="fas fa-layer-group"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="overview-number" id="totalImages">0</div>
+                            <div class="overview-label">Docker Images</div>
+                            <div class="stat-progress">
+                                <div class="stat-progress-bar" id="imagesProgress" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card overview-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="overview-icon me-3" style="background: linear-gradient(135deg, #fd7e14, #e83e8c);">
+                            <i class="fas fa-network-wired"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="overview-number" id="totalNetworks">0</div>
+                            <div class="overview-label">Netzwerke</div>
+                            <div class="stat-progress">
+                                <div class="stat-progress-bar" id="networksProgress" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-3 col-md-6 mb-3">
+                <div class="card overview-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="overview-icon me-3" style="background: linear-gradient(135deg, #17a2b8, #007bff);">
+                            <i class="fas fa-hdd"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="overview-number" id="totalVolumes">0</div>
+                            <div class="overview-label">Volumes</div>
+                            <div class="stat-progress">
+                                <div class="stat-progress-bar" id="volumesProgress" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">Schnellaktionen</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <button class="btn btn-primary quick-action-btn w-100" onclick="window.location.href='/containers'">
+                                    <i class="fab fa-docker me-2"></i>
+                                    Container verwalten
+                                </button>
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-info quick-action-btn w-100" onclick="window.location.href='/images'">
+                                    <i class="fas fa-layer-group me-2"></i>
+                                    Images verwalten
+                                </button>
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-warning quick-action-btn w-100" onclick="window.location.href='/networks'">
+                                    <i class="fas fa-network-wired me-2"></i>
+                                    Netzwerke
+                                </button>
+                            </div>
+                            <div class="col-md-3">
+                                <button class="btn btn-success quick-action-btn w-100" onclick="window.location.href='/templates'">
+                                    <i class="fas fa-cube me-2"></i>
+                                    Templates
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Container Overview & System Info -->
+        <div class="row">
+            <!-- Recent Containers -->
+            <div class="col-lg-8 mb-4">
+                <div class="card activity-card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h3 class="card-title">Aktuelle Container</h3>
+                        <small class="text-muted fs-6">Letzte 5 Container</small>
+                    </div>
+                    <div class="card-body">
+                        <div id="recentContainersLoading" class="text-center py-4">
+                            <i class="fas fa-spinner fa-spin fa-2x loading-spinner mb-3"></i>
+                            <p class="mb-0 fs-5">Container werden geladen...</p>
+                        </div>
+                        <div id="recentContainersList" class="d-none">
+                            <!-- Dynamic content will be inserted here -->
+                        </div>
+                        <div id="noContainers" class="text-center py-4 d-none">
+                            <i class="fab fa-docker fa-3x text-muted mb-3"></i>
+                            <h4 class="text-muted fs-5">Keine Container gefunden</h4>
+                            <p class="text-muted fs-6">Erstellen Sie Ihren ersten Container</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- System Information -->
+            <div class="col-lg-4 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">System-Informationen</h3>
+                    </div>
+                    <div class="card-body">
+                        <div id="systemInfoLoading" class="text-center py-4">
+                            <i class="fas fa-spinner fa-spin fa-2x loading-spinner mb-3"></i>
+                            <p class="mb-0 fs-6">System-Info wird geladen...</p>
+                        </div>
+                        <div id="systemInfo" class="d-none">
+                            <div class="system-info-item">
+                                <span class="system-info-label fs-6">Docker Version:</span>
+                                <span class="system-info-value fs-6" id="dockerVersion">-</span>
+                            </div>
+                            <div class="system-info-item">
+                                <span class="system-info-label fs-6">API Version:</span>
+                                <span class="system-info-value fs-6" id="apiVersion">-</span>
+                            </div>
+                            <div class="system-info-item">
+                                <span class="system-info-label fs-6">Betriebssystem:</span>
+                                <span class="system-info-value fs-6" id="osType">-</span>
+                            </div>
+                            <div class="system-info-item">
+                                <span class="system-info-label fs-6">Architektur:</span>
+                                <span class="system-info-value fs-6" id="architecture">-</span>
+                            </div>
+                            <div class="system-info-item">
+                                <span class="system-info-label fs-6">CPU Kerne:</span>
+                                <span class="system-info-value fs-6" id="cpuCores">-</span>
+                            </div>
+                            <div class="system-info-item">
+                                <span class="system-info-label fs-6">Arbeitsspeicher:</span>
+                                <span class="system-info-value fs-6" id="totalMemory">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Global variables
+    let dashboardData = {};
+
+    // Load dashboard data on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('Dashboard loading...');
+        loadDashboardData();
+    });
+
+    // Load all dashboard data
+    async function loadDashboardData() {
+        const refreshBtn = document.querySelector('.refresh-btn i');
+        if (refreshBtn) {
+            refreshBtn.classList.add('fa-spin');
+        }
+
+        try {
+            // Load all data in parallel with credentials
+            const [statsResponse, containersResponse, systemResponse] = await Promise.all([
+                fetch('/api/stats', { credentials: 'same-origin' }),
+                fetch('/api/containers', { credentials: 'same-origin' }),
+                fetch('/api/system', { credentials: 'same-origin' })
+            ]);
+
+            if (statsResponse.ok) {
+                const stats = await statsResponse.json();
+                console.log('Stats received:', stats);
+                updateOverviewCards(stats);
+            } else {
+                console.error('Stats API failed:', statsResponse.status, statsResponse.statusText);
+                if (statsResponse.status === 401) {
+                    window.location.href = '/login';
+                    return;
+                }
+            }
+
+            if (containersResponse.ok) {
+                const containers = await containersResponse.json();
+                console.log('Containers received:', containers);
+                updateRecentContainers(containers);
+            } else {
+                console.error('Containers API failed:', containersResponse.status, containersResponse.statusText);
+            }
+
+            if (systemResponse.ok) {
+                const system = await systemResponse.json();
+                console.log('System info received:', system);
+                updateSystemInfo(system);
+            } else {
+                console.error('System API failed:', systemResponse.status, systemResponse.statusText);
+            }
+
+        } catch (error) {
+            console.error('Fehler beim Laden der Dashboard-Daten:', error);
+            showNotification('Fehler beim Laden der Dashboard-Daten', 'error');
+        } finally {
+            setTimeout(() => {
+                if (refreshBtn) {
+                    refreshBtn.classList.remove('fa-spin');
+                }
+            }, 1000);
+        }
+    }
+
+    // Update overview cards
+    function updateOverviewCards(stats) {
+        console.log('Updating overview cards:', stats);
+        
+        // Running containers
+        const runningEl = document.getElementById('runningContainers');
+        const runningProgress = document.getElementById('runningProgress');
+        if (runningEl && stats.running_containers !== undefined) {
+            runningEl.textContent = stats.running_containers || 0;
+            const percentage = stats.total_containers > 0 ? (stats.running_containers / stats.total_containers) * 100 : 0;
+            if (runningProgress) runningProgress.style.width = `${percentage}%`;
+        }
+
+        // Total images
+        const imagesEl = document.getElementById('totalImages');
+        const imagesProgress = document.getElementById('imagesProgress');
+        if (imagesEl && stats.total_images !== undefined) {
+            imagesEl.textContent = stats.total_images || 0;
+            const percentage = Math.min((stats.total_images / 20) * 100, 100); // Max 20 for 100%
+            if (imagesProgress) imagesProgress.style.width = `${percentage}%`;
+        }
+
+        // Networks
+        const networksEl = document.getElementById('totalNetworks');
+        const networksProgress = document.getElementById('networksProgress');
+        if (networksEl && stats.total_networks !== undefined) {
+            networksEl.textContent = stats.total_networks || 0;
+            const percentage = Math.min((stats.total_networks / 10) * 100, 100); // Max 10 for 100%
+            if (networksProgress) networksProgress.style.width = `${percentage}%`;
+        }
+
+        // Volumes
+        const volumesEl = document.getElementById('totalVolumes');
+        const volumesProgress = document.getElementById('volumesProgress');
+        if (volumesEl && stats.total_volumes !== undefined) {
+            volumesEl.textContent = stats.total_volumes || 0;
+            const percentage = Math.min((stats.total_volumes / 15) * 100, 100); // Max 15 for 100%
+            if (volumesProgress) volumesProgress.style.width = `${percentage}%`;
+        }
+    }
+
+    // Update recent containers
+    function updateRecentContainers(containers) {
+        console.log('Updating recent containers:', containers);
+        
+        const loading = document.getElementById('recentContainersLoading');
+        const containersList = document.getElementById('recentContainersList');
+        const noContainers = document.getElementById('noContainers');
+
+        if (loading) loading.classList.add('d-none');
+
+        if (!containers || containers.length === 0) {
+            if (noContainers) noContainers.classList.remove('d-none');
+            return;
+        }
+
+        // Show only the first 5 containers
+        const recentContainers = containers.slice(0, 5);
+        
+        if (containersList) {
+            containersList.innerHTML = recentContainers.map(container => `
+                <div class="container-card ${container.status === 'running' ? 'running' : 'stopped'} mb-3 p-3 border rounded">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div class="d-flex align-items-center">
+                            <div class="me-3">
+                                <i class="fab fa-docker fa-lg ${container.status === 'running' ? 'text-success' : 'text-danger'}"></i>
+                            </div>
+                            <div>
+                                <h6 class="mb-1 fs-6 fw-bold">${container.name || 'Unbenannt'}</h6>
+                                <small class="text-muted fs-6">${container.image || 'Kein Image'}</small>
+                            </div>
+                        </div>
+                        <div class="text-end">
+                            <span class="badge ${container.status === 'running' ? 'bg-success' : 'bg-danger'} fs-6">
+                                ${container.status === 'running' ? 'Läuft' : 'Gestoppt'}
+                            </span>
+                            <div class="mt-1">
+                                <small class="text-muted fs-6">${container.created || ''}</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            containersList.classList.remove('d-none');
+        }
+    }
+
+    // Update system information
+    function updateSystemInfo(system) {
+        console.log('Updating system info:', system);
+        
+        const loading = document.getElementById('systemInfoLoading');
+        const systemInfo = document.getElementById('systemInfo');
+        
+        if (loading) loading.classList.add('d-none');
+        
+        if (system) {
+            const dockerVersionEl = document.getElementById('dockerVersion');
+            const apiVersionEl = document.getElementById('apiVersion');
+            const osTypeEl = document.getElementById('osType');
+            const architectureEl = document.getElementById('architecture');
+            const cpuCoresEl = document.getElementById('cpuCores');
+            const totalMemoryEl = document.getElementById('totalMemory');
+
+            if (dockerVersionEl) dockerVersionEl.textContent = system.docker_version || 'N/A';
+            if (apiVersionEl) apiVersionEl.textContent = system.api_version || 'N/A';
+            if (osTypeEl) osTypeEl.textContent = system.os_type || 'N/A';
+            if (architectureEl) architectureEl.textContent = system.architecture || 'N/A';
+            if (cpuCoresEl) cpuCoresEl.textContent = system.cpu_cores || 'N/A';
+            if (totalMemoryEl) totalMemoryEl.textContent = system.total_memory || 'N/A';
+        }
+        
+        if (systemInfo) systemInfo.classList.remove('d-none');
+    }
+
+    // Refresh all dashboard data
+    function refreshData() {
+        loadDashboardData();
+    }
+
+    // Notification system
+    function showNotification(message, type = 'info') {
+        const alertClass = type === 'success' ? 'alert-success' : type === 'error' ? 'alert-danger' : 'alert-info';
+        const iconClass = type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle';
+        
+        const notification = document.createElement('div');
+        notification.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
+        notification.style.cssText = 'top: 100px; right: 2rem; z-index: 1050; min-width: 300px; font-size: 1rem;';
+        notification.innerHTML = `
+            <i class="fas ${iconClass} me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        document.body.appendChild(notification);
+        
+        // Remove notification after 5 seconds
+        setTimeout(() => {
+            if (notification.parentNode) {
+                notification.remove();
+            }
+        }, 5000);
+    }
+</script>
+{% endblock %}

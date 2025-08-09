@@ -1,0 +1,702 @@
+{% extends "base_modern.html" %}
+
+{% block title %}Volumes{% endblock %}
+
+{% block extra_css %}
+.volume-card:hover {
+    border-left: 4px solid var(--python-blue) !important;
+}
+
+.volume-card .card-header {
+    background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+    border-bottom: 1px solid #dee2e6;
+}
+
+.usage-badge {
+    background: linear-gradient(135deg, #17a2b8, #007bff) !important;
+}
+
+.mount-badge {
+    background: linear-gradient(135deg, #28a745, #20c997) !important;
+}
+
+.action-btn {
+    border-radius: 6px;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.action-btn:hover {
+    transform: translateY(-1px);
+}
+
+.volume-path {
+    font-family: 'Courier New', monospace;
+    font-size: 0.85rem;
+    background: #f8f9fa;
+    border-radius: 4px;
+    padding: 0.25rem 0.5rem;
+    word-break: break-all;
+}
+
+.volume-info-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #f1f3f4;
+}
+
+.volume-info-item:last-child {
+    border-bottom: none;
+}
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- Page Header -->
+        <div class="page-header d-flex justify-content-between align-items-center">
+            <div>
+                <h1>Docker Volumes</h1>
+                <p>Persistente Datenvolumes verwalten</p>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-success" onclick="showCreateVolumeModal()">
+                    <i class="fas fa-plus me-2"></i>
+                    Neues Volume
+                </button>
+                <button class="btn btn-secondary refresh-btn" onclick="refreshVolumes()">
+                    <i class="fas fa-sync-alt me-2"></i>
+                    Aktualisieren
+                </button>
+            </div>
+        </div>
+
+        <!-- Filter Section -->
+        <div class="card mb-4" style="background: #f8f9fa; border: none;">
+            <div class="card-body">
+                <div class="row g-3 align-items-center">
+                    <div class="col-md-4">
+                        <label for="volumeSearchFilter" class="form-label fw-semibold fs-6">Suche:</label>
+                        <input type="text" id="volumeSearchFilter" class="form-control" placeholder="Volume Name..." onkeyup="filterVolumes()">
+                    </div>
+                    <div class="col-md-4">
+                        <label for="volumeUsageFilter" class="form-label fw-semibold fs-6">Verwendung:</label>
+                        <select id="volumeUsageFilter" class="form-select" onchange="filterVolumes()">
+                            <option value="all">Alle Volumes</option>
+                            <option value="used">Nur verwendete</option>
+                            <option value="unused">Nur ungenutzte</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="volumeSortFilter" class="form-label fw-semibold fs-6">Sortierung:</label>
+                        <select id="volumeSortFilter" class="form-select" onchange="filterVolumes()">
+                            <option value="name">Nach Name</option>
+                            <option value="created">Nach Erstelldatum</option>
+                            <option value="driver">Nach Driver</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Volume Statistics -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #17a2b8, #007bff);">
+                            <i class="fas fa-hdd"></i>
+                        </div>
+                        <div>
+                            <div class="stat-number" id="totalVolumes">0</div>
+                            <div class="stat-label">Gesamt Volumes</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #28a745, #20c997);">
+                            <i class="fas fa-link"></i>
+                        </div>
+                        <div>
+                            <div class="stat-number" id="usedVolumes">0</div>
+                            <div class="stat-label">In Verwendung</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #ffc107, #fd7e14);">
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                        <div>
+                            <div class="stat-number" id="unusedVolumes">0</div>
+                            <div class="stat-label">Ungenutzt</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #6f42c1, #6610f2);">
+                            <i class="fas fa-database"></i>
+                        </div>
+                        <div>
+                            <div class="stat-number" id="totalSize">0 MB</div>
+                            <div class="stat-label">Geschätzte Größe</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Volumes Grid -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 class="card-title">Volume-Übersicht</h3>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-outline-warning btn-sm" onclick="pruneUnusedVolumes()">
+                        <i class="fas fa-broom me-1"></i>
+                        Ungenutzte bereinigen
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="volumesLoading" class="text-center py-5">
+                    <i class="fas fa-spinner fa-spin fa-2x loading-spinner mb-3"></i>
+                    <p class="mb-0 fs-5">Volumes werden geladen...</p>
+                </div>
+                <div id="volumesError" class="text-center py-5 d-none">
+                    <i class="fas fa-exclamation-triangle fa-2x text-danger mb-3"></i>
+                    <p class="mb-3 fs-5">Fehler beim Laden der Volumes</p>
+                    <button class="btn btn-primary" onclick="refreshVolumes()">Erneut versuchen</button>
+                </div>
+                <div id="volumesGrid" class="row d-none"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create Volume Modal -->
+<div class="modal fade" id="createVolumeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Neues Volume erstellen</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="createVolumeForm">
+                    <div class="mb-3">
+                        <label for="volumeName" class="form-label fw-semibold fs-6">Volume Name:</label>
+                        <input type="text" class="form-control" id="volumeName" placeholder="z.B. my-data-volume" required>
+                        <div class="form-text">Ein eindeutiger Name für das Volume</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="volumeDriver" class="form-label fw-semibold fs-6">Driver:</label>
+                        <select class="form-select" id="volumeDriver">
+                            <option value="local">local (Standard)</option>
+                            <option value="nfs">NFS</option>
+                            <option value="cifs">CIFS/SMB</option>
+                        </select>
+                        <div class="form-text">Storage-Driver für das Volume</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="volumeLabels" class="form-label fw-semibold fs-6">Labels (optional):</label>
+                        <input type="text" class="form-control" id="volumeLabels" placeholder="key1=value1,key2=value2">
+                        <div class="form-text">Kommagetrennte Key=Value Paare</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="volumeOptions" class="form-label fw-semibold fs-6">Driver-Optionen (optional):</label>
+                        <textarea class="form-control" id="volumeOptions" rows="3" placeholder="type=nfs,o=addr=192.168.1.100,device=:/path/to/dir"></textarea>
+                        <div class="form-text">Spezifische Optionen für den gewählten Driver</div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
+                <button type="button" class="btn btn-success" onclick="createVolume()">Volume erstellen</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Volume Details Modal -->
+<div class="modal fade" id="volumeDetailsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Volume Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="volumeDetailsContent">
+                    <div class="text-center">
+                        <i class="fas fa-spinner fa-spin"></i> Details werden geladen...
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Schließen</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Global variables
+    let volumes = [];
+    let filteredVolumes = [];
+
+    // Load volumes on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('Page loaded, loading volumes...');
+        loadVolumes();
+    });
+
+    // Load volumes from API
+    async function loadVolumes() {
+        console.log('Loading volumes...');
+        const refreshBtn = document.querySelector('.refresh-btn i');
+        if (refreshBtn) {
+            refreshBtn.classList.add('fa-spin');
+        }
+        
+        try {
+            const response = await fetch('/api/volumes');
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            
+            volumes = await response.json();
+            filteredVolumes = [...volumes];
+            console.log('Volumes loaded:', volumes);
+            displayVolumes();
+            updateVolumeStats();
+            
+        } catch (error) {
+            console.error('Fehler beim Laden der Volumes:', error);
+            showError();
+        } finally {
+            setTimeout(() => {
+                if (refreshBtn) {
+                    refreshBtn.classList.remove('fa-spin');
+                }
+            }, 1000);
+        }
+    }
+
+    // Display volumes in grid
+    function displayVolumes() {
+        console.log('Displaying volumes:', filteredVolumes.length);
+        const grid = document.getElementById('volumesGrid');
+        const loading = document.getElementById('volumesLoading');
+        const error = document.getElementById('volumesError');
+        
+        if (!grid) {
+            console.error('volumesGrid element not found');
+            return;
+        }
+        
+        if (filteredVolumes.length === 0) {
+            grid.innerHTML = `
+                <div class="col-12">
+                    <div class="text-center py-5">
+                        <i class="fas fa-hdd fa-3x text-muted mb-3"></i>
+                        <h3 class="text-muted fs-4">Keine Volumes gefunden</h3>
+                        <p class="text-muted fs-5">Erstellen Sie Ihr erstes Volume oder ändern Sie die Filter.</p>
+                        <button class="btn btn-success" onclick="showCreateVolumeModal()">
+                            <i class="fas fa-plus me-2"></i>
+                            Neues Volume
+                        </button>
+                    </div>
+                </div>
+            `;
+        } else {
+            grid.innerHTML = filteredVolumes.map(volume => `
+                <div class="col-lg-6 col-xl-4 mb-4">
+                    <div class="card volume-card h-100">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center">
+                                <i class="fas fa-hdd text-primary me-2 fs-5"></i>
+                                <strong class="fs-6">${volume.name || 'Unbenannt'}</strong>
+                            </div>
+                            <div class="d-flex gap-1">
+                                ${volume.in_use ? '<span class="badge mount-badge fs-6">Mounted</span>' : '<span class="badge bg-secondary fs-6">Unused</span>'}
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-2 mb-3">
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Driver:</small>
+                                </div>
+                                <div class="col-8">
+                                    <span class="badge usage-badge fs-6">${volume.driver || 'N/A'}</span>
+                                </div>
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Mountpoint:</small>
+                                </div>
+                                <div class="col-8">
+                                    <div class="volume-path">${volume.mountpoint || 'N/A'}</div>
+                                </div>
+                                ${volume.scope ? `
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Scope:</small>
+                                </div>
+                                <div class="col-8">
+                                    <span class="badge bg-light text-dark fs-6">${volume.scope}</span>
+                                </div>
+                                ` : ''}
+                                ${volume.created ? `
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Erstellt:</small>
+                                </div>
+                                <div class="col-8">
+                                    <small class="fs-6">${volume.created}</small>
+                                </div>
+                                ` : ''}
+                                ${volume.size ? `
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Größe:</small>
+                                </div>
+                                <div class="col-8">
+                                    <span class="badge bg-info fs-6">${formatSize(volume.size)}</span>
+                                </div>
+                                ` : ''}
+                            </div>
+                            
+                            ${volume.labels && Object.keys(volume.labels).length > 0 ? `
+                            <div class="mb-3">
+                                <h6 class="text-muted mb-2 fs-6">Labels:</h6>
+                                <div class="d-flex flex-wrap gap-1">
+                                    ${Object.entries(volume.labels).map(([key, value]) => 
+                                        `<small class="badge bg-light text-dark fs-6">${key}=${value}</small>`
+                                    ).join('')}
+                                </div>
+                            </div>
+                            ` : ''}
+                            
+                            ${volume.containers && volume.containers.length > 0 ? `
+                            <div class="border-top pt-3 mb-3">
+                                <h6 class="text-muted mb-2 fs-6">Verwendende Container:</h6>
+                                ${volume.containers.map(container => `
+                                    <div class="d-flex justify-content-between align-items-center mb-1 p-2 bg-light rounded">
+                                        <small class="fw-bold fs-6">${container.name}</small>
+                                        <small class="volume-path">${container.mount_path}</small>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            ` : ''}
+                            
+                            <div class="d-flex gap-1 flex-wrap">
+                                <button class="btn btn-info btn-sm action-btn" onclick="showVolumeDetails('${volume.name}')">
+                                    <i class="fas fa-info-circle"></i> Details
+                                </button>
+                                <button class="btn btn-secondary btn-sm action-btn" onclick="inspectVolume('${volume.name}')">
+                                    <i class="fas fa-search"></i> Inspect
+                                </button>
+                                ${!volume.in_use ? `
+                                <button class="btn btn-outline-danger btn-sm action-btn" onclick="removeVolume('${volume.name}')">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                                ` : `
+                                <button class="btn btn-outline-secondary btn-sm action-btn" disabled title="Volume wird verwendet">
+                                    <i class="fas fa-lock"></i>
+                                </button>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // Hide loading and error, show grid
+        if (loading) loading.classList.add('d-none');
+        if (error) error.classList.add('d-none');
+        grid.classList.remove('d-none');
+    }
+
+    // Update volume statistics
+    function updateVolumeStats() {
+        const total = volumes.length;
+        const used = volumes.filter(vol => vol.in_use).length;
+        const unused = total - used;
+        const totalSize = volumes.reduce((sum, vol) => sum + (vol.size || 0), 0);
+        
+        document.getElementById('totalVolumes').textContent = total;
+        document.getElementById('usedVolumes').textContent = used;
+        document.getElementById('unusedVolumes').textContent = unused;
+        document.getElementById('totalSize').textContent = formatSize(totalSize);
+    }
+
+    // Format file size
+    function formatSize(bytes) {
+        if (!bytes || bytes === 0) return '0 B';
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    // Filter volumes
+    function filterVolumes() {
+        const searchFilter = document.getElementById('volumeSearchFilter').value.toLowerCase();
+        const usageFilter = document.getElementById('volumeUsageFilter').value;
+        const sortFilter = document.getElementById('volumeSortFilter').value;
+        
+        filteredVolumes = volumes.filter(volume => {
+            const matchesSearch = !searchFilter || 
+                (volume.name && volume.name.toLowerCase().includes(searchFilter));
+            
+            const matchesUsage = usageFilter === 'all' ||
+                (usageFilter === 'used' && volume.in_use) ||
+                (usageFilter === 'unused' && !volume.in_use);
+            
+            return matchesSearch && matchesUsage;
+        });
+        
+        // Sort volumes
+        filteredVolumes.sort((a, b) => {
+            switch (sortFilter) {
+                case 'name':
+                    return (a.name || '').localeCompare(b.name || '');
+                case 'created':
+                    return new Date(b.created || 0) - new Date(a.created || 0);
+                case 'driver':
+                    return (a.driver || '').localeCompare(b.driver || '');
+                default:
+                    return 0;
+            }
+        });
+        
+        displayVolumes();
+    }
+
+    // Show create volume modal
+    function showCreateVolumeModal() {
+        const modal = new bootstrap.Modal(document.getElementById('createVolumeModal'));
+        document.getElementById('createVolumeForm').reset();
+        modal.show();
+    }
+
+    // Create new volume
+    async function createVolume() {
+        const name = document.getElementById('volumeName').value.trim();
+        const driver = document.getElementById('volumeDriver').value;
+        const labels = document.getElementById('volumeLabels').value.trim();
+        const options = document.getElementById('volumeOptions').value.trim();
+        
+        if (!name) {
+            showNotification('Bitte geben Sie einen Volume-Namen an', 'error');
+            return;
+        }
+        
+        const volumeData = {
+            name: name,
+            driver: driver
+        };
+        
+        // Parse labels
+        if (labels) {
+            volumeData.labels = {};
+            labels.split(',').forEach(label => {
+                const [key, value] = label.split('=').map(s => s.trim());
+                if (key && value) {
+                    volumeData.labels[key] = value;
+                }
+            });
+        }
+        
+        // Parse driver options
+        if (options) {
+            volumeData.driver_opts = {};
+            options.split(',').forEach(option => {
+                const [key, value] = option.split('=').map(s => s.trim());
+                if (key && value) {
+                    volumeData.driver_opts[key] = value;
+                }
+            });
+        }
+        
+        try {
+            const response = await fetch('/api/volumes', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(volumeData)
+            });
+            
+            if (response.ok) {
+                showNotification('Volume wurde erstellt', 'success');
+                bootstrap.Modal.getInstance(document.getElementById('createVolumeModal')).hide();
+                loadVolumes();
+            } else {
+                throw new Error('Erstellen fehlgeschlagen');
+            }
+        } catch (error) {
+            showNotification('Fehler beim Erstellen des Volumes', 'error');
+        }
+    }
+
+    // Show volume details
+    async function showVolumeDetails(volumeName) {
+        const modal = new bootstrap.Modal(document.getElementById('volumeDetailsModal'));
+        const content = document.getElementById('volumeDetailsContent');
+        
+        content.innerHTML = '<div class="text-center"><i class="fas fa-spinner fa-spin"></i> Details werden geladen...</div>';
+        modal.show();
+        
+        try {
+            const response = await fetch(`/api/volumes/${volumeName}/details`);
+            if (response.ok) {
+                const details = await response.json();
+                content.innerHTML = `
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <h6 class="fw-bold fs-6">Basis-Informationen:</h6>
+                            <div class="volume-info-item">
+                                <span class="fw-semibold fs-6">Name:</span>
+                                <span class="fs-6">${details.name || 'N/A'}</span>
+                            </div>
+                            <div class="volume-info-item">
+                                <span class="fw-semibold fs-6">Driver:</span>
+                                <span class="fs-6">${details.driver || 'N/A'}</span>
+                            </div>
+                            <div class="volume-info-item">
+                                <span class="fw-semibold fs-6">Scope:</span>
+                                <span class="fs-6">${details.scope || 'N/A'}</span>
+                            </div>
+                            <div class="volume-info-item">
+                                <span class="fw-semibold fs-6">Erstellt:</span>
+                                <span class="fs-6">${details.created_at || 'N/A'}</span>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <h6 class="fw-bold fs-6">Mountpoint:</h6>
+                            <div class="volume-path p-3">
+                                ${details.mountpoint || 'N/A'}
+                            </div>
+                        </div>
+                        ${details.labels && Object.keys(details.labels).length > 0 ? `
+                        <div class="col-12">
+                            <h6 class="fw-bold fs-6">Labels:</h6>
+                            <div class="d-flex flex-wrap gap-2">
+                                ${Object.entries(details.labels).map(([key, value]) => 
+                                    `<span class="badge bg-secondary fs-6">${key}=${value}</span>`
+                                ).join('')}
+                            </div>
+                        </div>
+                        ` : ''}
+                        ${details.options && Object.keys(details.options).length > 0 ? `
+                        <div class="col-12">
+                            <h6 class="fw-bold fs-6">Driver-Optionen:</h6>
+                            <div class="volume-path p-3">
+                                <pre class="mb-0">${JSON.stringify(details.options, null, 2)}</pre>
+                            </div>
+                        </div>
+                        ` : ''}
+                    </div>
+                `;
+            } else {
+                throw new Error('Details konnten nicht geladen werden');
+            }
+        } catch (error) {
+            content.innerHTML = '<div class="text-danger">Fehler beim Laden der Details</div>';
+        }
+    }
+
+    // Inspect volume
+    function inspectVolume(volumeName) {
+        showNotification('Inspect-Funktionalität wird implementiert', 'info');
+    }
+
+    // Remove volume
+    async function removeVolume(volumeName) {
+        if (!confirm(`Sind Sie sicher, dass Sie das Volume "${volumeName}" löschen möchten?`)) {
+            return;
+        }
+        
+        try {
+            const response = await fetch(`/api/volumes/${volumeName}`, { method: 'DELETE' });
+            if (response.ok) {
+                showNotification('Volume wurde gelöscht', 'success');
+                loadVolumes();
+            } else {
+                throw new Error('Löschen fehlgeschlagen');
+            }
+        } catch (error) {
+            showNotification('Fehler beim Löschen des Volumes', 'error');
+        }
+    }
+
+    // Prune unused volumes
+    async function pruneUnusedVolumes() {
+        if (!confirm('Alle ungenutzten Volumes löschen? Dies kann nicht rückgängig gemacht werden!')) return;
+        
+        try {
+            const response = await fetch('/api/volumes/prune', { method: 'POST' });
+            if (response.ok) {
+                showNotification('Ungenutzte Volumes wurden entfernt', 'success');
+                loadVolumes();
+            } else {
+                throw new Error('Pruning fehlgeschlagen');
+            }
+        } catch (error) {
+            showNotification('Fehler beim Pruning', 'error');
+        }
+    }
+
+    // Show error state
+    function showError() {
+        const loading = document.getElementById('volumesLoading');
+        const error = document.getElementById('volumesError');
+        const grid = document.getElementById('volumesGrid');
+        
+        if (loading) loading.classList.add('d-none');
+        if (error) error.classList.remove('d-none');
+        if (grid) grid.classList.add('d-none');
+    }
+
+    // Refresh volumes
+    function refreshVolumes() {
+        loadVolumes();
+    }
+
+    // Notification system
+    function showNotification(message, type = 'info') {
+        const alertClass = type === 'success' ? 'alert-success' : type === 'error' ? 'alert-danger' : 'alert-info';
+        const iconClass = type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle';
+        
+        const notification = document.createElement('div');
+        notification.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
+        notification.style.cssText = 'top: 100px; right: 2rem; z-index: 1050; min-width: 300px; font-size: 1rem;';
+        notification.innerHTML = `
+            <i class="fas ${iconClass} me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        document.body.appendChild(notification);
+        
+        setTimeout(() => {
+            if (notification.parentNode) {
+                notification.remove();
+            }
+        }, 5000);
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,991 @@
+{% extends "base_modern.html" %}
+
+{% block title %}Templates{% endblock %}
+
+{% block extra_css %}
+.template-card:hover {
+    border-left: 4px solid var(--python-blue) !important;
+    transform: translateY(-2px);
+}
+
+.template-card .card-header {
+    background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+    border-bottom: 1px solid #dee2e6;
+}
+
+.category-badge {
+    background: linear-gradient(135deg, #6f42c1, #6610f2) !important;
+}
+
+.difficulty-badge.easy {
+    background: linear-gradient(135deg, #28a745, #20c997) !important;
+}
+
+.difficulty-badge.medium {
+    background: linear-gradient(135deg, #ffc107, #fd7e14) !important;
+}
+
+.difficulty-badge.hard {
+    background: linear-gradient(135deg, #dc3545, #fd7e14) !important;
+}
+
+.template-logo {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    margin-right: 1rem;
+}
+
+.port-list {
+    font-family: 'Courier New', monospace;
+    font-size: 0.8rem;
+}
+
+.env-var {
+    background: #f8f9fa;
+    border: 1px solid #e9ecef;
+    border-radius: 4px;
+    padding: 0.25rem 0.5rem;
+    font-family: 'Courier New', monospace;
+    font-size: 0.8rem;
+    margin: 0.2rem 0;
+}
+
+.template-description {
+    height: 4.5rem;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+}
+
+.deploy-btn {
+    background: linear-gradient(135deg, var(--python-blue), var(--python-yellow));
+    border: none;
+    color: white;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.deploy-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(55, 118, 171, 0.3);
+    color: white;
+}
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <!-- Page Header -->
+        <div class="page-header d-flex justify-content-between align-items-center">
+            <div>
+                <h1>Container Templates</h1>
+                <p>Vorkonfigurierte Docker-Container schnell bereitstellen</p>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-success" onclick="showCreateTemplateModal()">
+                    <i class="fas fa-plus me-2"></i>
+                    Eigenes Template
+                </button>
+                <button class="btn btn-secondary refresh-btn" onclick="refreshTemplates()">
+                    <i class="fas fa-sync-alt me-2"></i>
+                    Aktualisieren
+                </button>
+            </div>
+        </div>
+
+        <!-- Filter Section -->
+        <div class="card mb-4" style="background: #f8f9fa; border: none;">
+            <div class="card-body">
+                <div class="row g-3 align-items-center">
+                    <div class="col-md-3">
+                        <label for="categoryFilter" class="form-label fw-semibold fs-6">Kategorie:</label>
+                        <select id="categoryFilter" class="form-select" onchange="filterTemplates()">
+                            <option value="all">Alle Kategorien</option>
+                            <option value="web">Web Server</option>
+                            <option value="database">Datenbanken</option>
+                            <option value="development">Development</option>
+                            <option value="monitoring">Monitoring</option>
+                            <option value="productivity">Produktivität</option>
+                            <option value="security">Security</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="difficultyFilter" class="form-label fw-semibold fs-6">Schwierigkeit:</label>
+                        <select id="difficultyFilter" class="form-select" onchange="filterTemplates()">
+                            <option value="all">Alle Level</option>
+                            <option value="easy">Einfach</option>
+                            <option value="medium">Mittel</option>
+                            <option value="hard">Schwer</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="templateSearchFilter" class="form-label fw-semibold fs-6">Suche:</label>
+                        <input type="text" id="templateSearchFilter" class="form-control" placeholder="Template Name..." onkeyup="filterTemplates()">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="sortFilter" class="form-label fw-semibold fs-6">Sortierung:</label>
+                        <select id="sortFilter" class="form-select" onchange="filterTemplates()">
+                            <option value="name">Nach Name</option>
+                            <option value="category">Nach Kategorie</option>
+                            <option value="difficulty">Nach Schwierigkeit</option>
+                            <option value="popularity">Nach Beliebtheit</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Template Statistics -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #6f42c1, #6610f2);">
+                            <i class="fas fa-cube"></i>
+                        </div>
+                        <div>
+                            <div class="stat-number" id="totalTemplates">0</div>
+                            <div class="stat-label">Verfügbare Templates</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #28a745, #20c997);">
+                            <i class="fas fa-rocket"></i>
+                        </div>
+                        <div>
+                            <div class="stat-number" id="deployedTemplates">0</div>
+                            <div class="stat-label">Bereitgestellt</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #17a2b8, #007bff);">
+                            <i class="fas fa-star"></i>
+                        </div>
+                        <div>
+                            <div class="stat-number" id="popularTemplates">0</div>
+                            <div class="stat-label">Beliebt</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card stat-card h-100">
+                    <div class="card-body d-flex align-items-center">
+                        <div class="stat-icon me-3" style="background: linear-gradient(135deg, #ffc107, #fd7e14);">
+                            <i class="fas fa-plus"></i>
+                        </div>
+                        <div>
+                            <div class="stat-number" id="customTemplates">0</div>
+                            <div class="stat-label">Eigene Templates</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Templates Grid -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Template-Übersicht</h3>
+            </div>
+            <div class="card-body">
+                <div id="templatesLoading" class="text-center py-5">
+                    <i class="fas fa-spinner fa-spin fa-2x loading-spinner mb-3"></i>
+                    <p class="mb-0 fs-5">Templates werden geladen...</p>
+                </div>
+                <div id="templatesError" class="text-center py-5 d-none">
+                    <i class="fas fa-exclamation-triangle fa-2x text-danger mb-3"></i>
+                    <p class="mb-3 fs-5">Fehler beim Laden der Templates</p>
+                    <button class="btn btn-primary" onclick="refreshTemplates()">Erneut versuchen</button>
+                </div>
+                <div id="templatesGrid" class="row d-none"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Template Details Modal -->
+<div class="modal fade" id="templateDetailsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Template Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="templateDetailsContent">
+                    <div class="text-center">
+                        <i class="fas fa-spinner fa-spin"></i> Details werden geladen...
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Schließen</button>
+                <button type="button" class="btn btn-success deploy-btn" id="deployFromModal" onclick="deployTemplateFromModal()">
+                    <i class="fas fa-rocket me-2"></i>
+                    Bereitstellen
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Deploy Template Modal -->
+<div class="modal fade" id="deployTemplateModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Template bereitstellen</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="deployTemplateForm">
+                    <div class="mb-3">
+                        <label for="containerName" class="form-label fw-semibold fs-6">Container Name:</label>
+                        <input type="text" class="form-control" id="containerName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="customPorts" class="form-label fw-semibold fs-6">Port-Mapping (optional):</label>
+                        <input type="text" class="form-control" id="customPorts" placeholder="z.B. 8080:80">
+                        <div class="form-text">Leer lassen für Standard-Ports</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold fs-6">Umgebungsvariablen:</label>
+                        <div id="envVarsList"></div>
+                        <button type="button" class="btn btn-outline-primary btn-sm mt-2" onclick="addEnvVar()">
+                            <i class="fas fa-plus me-1"></i>
+                            Variable hinzufügen
+                        </button>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" id="autoStart" checked>
+                        <label class="form-check-label fs-6" for="autoStart">
+                            Container automatisch starten
+                        </label>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
+                <button type="button" class="btn btn-success deploy-btn" onclick="deployTemplate()">
+                    <i class="fas fa-rocket me-2"></i>
+                    Bereitstellen
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create Template Modal -->
+<div class="modal fade" id="createTemplateModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Eigenes Template erstellen</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="createTemplateForm">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="templateName" class="form-label fw-semibold fs-6">Template Name:</label>
+                            <input type="text" class="form-control" id="templateName" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="templateCategory" class="form-label fw-semibold fs-6">Kategorie:</label>
+                            <select class="form-select" id="templateCategory" required>
+                                <option value="">Kategorie wählen...</option>
+                                <option value="web">Web Server</option>
+                                <option value="database">Datenbanken</option>
+                                <option value="development">Development</option>
+                                <option value="monitoring">Monitoring</option>
+                                <option value="productivity">Produktivität</option>
+                                <option value="security">Security</option>
+                                <option value="custom">Benutzerdefiniert</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="templateImage" class="form-label fw-semibold fs-6">Docker Image:</label>
+                            <input type="text" class="form-control" id="templateImage" placeholder="z.B. nginx:latest" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="templateDifficulty" class="form-label fw-semibold fs-6">Schwierigkeit:</label>
+                            <select class="form-select" id="templateDifficulty" required>
+                                <option value="">Schwierigkeit wählen...</option>
+                                <option value="easy">Einfach</option>
+                                <option value="medium">Mittel</option>
+                                <option value="hard">Schwer</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label for="templateDescription" class="form-label fw-semibold fs-6">Beschreibung:</label>
+                            <textarea class="form-control" id="templateDescription" rows="3" required></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="templatePorts" class="form-label fw-semibold fs-6">Standard-Ports:</label>
+                            <input type="text" class="form-control" id="templatePorts" placeholder="z.B. 80:80,443:443">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="templateVolumes" class="form-label fw-semibold fs-6">Standard-Volumes:</label>
+                            <input type="text" class="form-control" id="templateVolumes" placeholder="z.B. /data:/var/data">
+                        </div>
+                        <div class="col-12">
+                            <label for="templateEnvVars" class="form-label fw-semibold fs-6">Standard Umgebungsvariablen:</label>
+                            <textarea class="form-control" id="templateEnvVars" rows="3" placeholder="KEY1=value1&#10;KEY2=value2"></textarea>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
+                <button type="button" class="btn btn-success" onclick="createTemplate()">Template erstellen</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Global variables
+    let templates = [];
+    let filteredTemplates = [];
+    let currentTemplate = null;
+
+    // Pre-defined templates
+    const predefinedTemplates = [
+        {
+            id: 'nginx',
+            name: 'Nginx Web Server',
+            category: 'web',
+            difficulty: 'easy',
+            image: 'nginx:latest',
+            description: 'Hochperformanter HTTP-Server und Reverse Proxy. Ideal für statische Websites und Load Balancing.',
+            ports: ['80:80', '443:443'],
+            volumes: ['/etc/nginx/conf.d:/etc/nginx/conf.d', '/var/www/html:/usr/share/nginx/html'],
+            env_vars: {},
+            logo: 'fas fa-server',
+            color: '#269539',
+            popular: true
+        },
+        {
+            id: 'mysql',
+            name: 'MySQL Database',
+            category: 'database',
+            difficulty: 'medium',
+            image: 'mysql:8.0',
+            description: 'Weltweit beliebteste Open-Source-Datenbank. Zuverlässig, skalierbar und einfach zu verwenden.',
+            ports: ['3306:3306'],
+            volumes: ['/var/lib/mysql:/var/lib/mysql'],
+            env_vars: {
+                'MYSQL_ROOT_PASSWORD': 'rootpassword',
+                'MYSQL_DATABASE': 'mydatabase',
+                'MYSQL_USER': 'myuser',
+                'MYSQL_PASSWORD': 'mypassword'
+            },
+            logo: 'fas fa-database',
+            color: '#4479A1',
+            popular: true
+        },
+        {
+            id: 'postgres',
+            name: 'PostgreSQL Database',
+            category: 'database',
+            difficulty: 'medium',
+            image: 'postgres:15',
+            description: 'Erweiterte Open-Source-Datenbank mit starker ACID-Compliance und SQL-Standard-Unterstützung.',
+            ports: ['5432:5432'],
+            volumes: ['/var/lib/postgresql/data:/var/lib/postgresql/data'],
+            env_vars: {
+                'POSTGRES_DB': 'mydatabase',
+                'POSTGRES_USER': 'myuser',
+                'POSTGRES_PASSWORD': 'mypassword'
+            },
+            logo: 'fas fa-elephant',
+            color: '#336791',
+            popular: true
+        },
+        {
+            id: 'redis',
+            name: 'Redis Cache',
+            category: 'database',
+            difficulty: 'easy',
+            image: 'redis:7-alpine',
+            description: 'In-Memory-Datenstruktur-Store für Caching, Messaging und Session-Management.',
+            ports: ['6379:6379'],
+            volumes: ['/data:/data'],
+            env_vars: {},
+            logo: 'fas fa-memory',
+            color: '#DC382D',
+            popular: true
+        },
+        {
+            id: 'grafana',
+            name: 'Grafana Dashboard',
+            category: 'monitoring',
+            difficulty: 'medium',
+            image: 'grafana/grafana:latest',
+            description: 'Open-Source-Plattform für Monitoring und Observability mit schönen Dashboards.',
+            ports: ['3000:3000'],
+            volumes: ['/var/lib/grafana:/var/lib/grafana'],
+            env_vars: {
+                'GF_SECURITY_ADMIN_PASSWORD': 'admin123'
+            },
+            logo: 'fas fa-chart-line',
+            color: '#F46800',
+            popular: false
+        },
+        {
+            id: 'portainer',
+            name: 'Portainer Docker UI',
+            category: 'development',
+            difficulty: 'easy',
+            image: 'portainer/portainer-ce:latest',
+            description: 'Leichtgewichtiges Management-UI für Docker. Vereinfacht Container-Verwaltung erheblich.',
+            ports: ['9000:9000'],
+            volumes: ['/var/run/docker.sock:/var/run/docker.sock', '/opt/portainer:/data'],
+            env_vars: {},
+            logo: 'fab fa-docker',
+            color: '#13BEF9',
+            popular: false
+        },
+        {
+            id: 'nextcloud',
+            name: 'Nextcloud Server',
+            category: 'productivity',
+            difficulty: 'hard',
+            image: 'nextcloud:latest',
+            description: 'Self-hosted Cloud-Lösung für Dateisynchronisation, Kalender, Kontakte und mehr.',
+            ports: ['8080:80'],
+            volumes: ['/var/www/html:/var/www/html', '/var/www/html/data:/var/www/html/data'],
+            env_vars: {
+                'MYSQL_HOST': 'mysql',
+                'MYSQL_DATABASE': 'nextcloud',
+                'MYSQL_USER': 'nextcloud',
+                'MYSQL_PASSWORD': 'nextcloud123'
+            },
+            logo: 'fas fa-cloud',
+            color: '#0082C9',
+            popular: false
+        },
+        {
+            id: 'wordpress',
+            name: 'WordPress CMS',
+            category: 'web',
+            difficulty: 'medium',
+            image: 'wordpress:latest',
+            description: 'Weltweit beliebtestes Content-Management-System. Perfekt für Blogs und Websites.',
+            ports: ['8080:80'],
+            volumes: ['/var/www/html:/var/www/html'],
+            env_vars: {
+                'WORDPRESS_DB_HOST': 'mysql',
+                'WORDPRESS_DB_NAME': 'wordpress',
+                'WORDPRESS_DB_USER': 'wordpress',
+                'WORDPRESS_DB_PASSWORD': 'wordpress123'
+            },
+            logo: 'fab fa-wordpress',
+            color: '#21759B',
+            popular: true
+        }
+    ];
+
+    // Load templates on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('Page loaded, loading templates...');
+        loadTemplates();
+    });
+
+    // Load templates
+    function loadTemplates() {
+        console.log('Loading templates...');
+        const refreshBtn = document.querySelector('.refresh-btn i');
+        if (refreshBtn) {
+            refreshBtn.classList.add('fa-spin');
+        }
+        
+        // Simulate API loading with predefined templates
+        setTimeout(() => {
+            templates = [...predefinedTemplates];
+            filteredTemplates = [...templates];
+            console.log('Templates loaded:', templates);
+            displayTemplates();
+            updateTemplateStats();
+            
+            if (refreshBtn) {
+                refreshBtn.classList.remove('fa-spin');
+            }
+        }, 500);
+    }
+
+    // Display templates in grid
+    function displayTemplates() {
+        console.log('Displaying templates:', filteredTemplates.length);
+        const grid = document.getElementById('templatesGrid');
+        const loading = document.getElementById('templatesLoading');
+        const error = document.getElementById('templatesError');
+        
+        if (!grid) {
+            console.error('templatesGrid element not found');
+            return;
+        }
+        
+        if (filteredTemplates.length === 0) {
+            grid.innerHTML = `
+                <div class="col-12">
+                    <div class="text-center py-5">
+                        <i class="fas fa-cube fa-3x text-muted mb-3"></i>
+                        <h3 class="text-muted fs-4">Keine Templates gefunden</h3>
+                        <p class="text-muted fs-5">Erstellen Sie Ihr erstes Template oder ändern Sie die Filter.</p>
+                        <button class="btn btn-success" onclick="showCreateTemplateModal()">
+                            <i class="fas fa-plus me-2"></i>
+                            Eigenes Template
+                        </button>
+                    </div>
+                </div>
+            `;
+        } else {
+            grid.innerHTML = filteredTemplates.map(template => `
+                <div class="col-lg-6 col-xl-4 mb-4">
+                    <div class="card template-card h-100">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center">
+                                <div class="template-logo" style="background-color: ${template.color}20; color: ${template.color};">
+                                    <i class="${template.logo} fs-4"></i>
+                                </div>
+                                <div>
+                                    <strong class="fs-6">${template.name}</strong>
+                                    ${template.popular ? '<i class="fas fa-star text-warning ms-2" title="Beliebt"></i>' : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="d-flex gap-2 mb-3">
+                                <span class="badge category-badge fs-6">${getCategoryName(template.category)}</span>
+                                <span class="badge difficulty-badge ${template.difficulty} fs-6">${getDifficultyName(template.difficulty)}</span>
+                            </div>
+                            
+                            <div class="template-description mb-3">
+                                <p class="text-muted fs-6 mb-0">${template.description}</p>
+                            </div>
+                            
+                            <div class="row g-2 mb-3">
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Image:</small>
+                                </div>
+                                <div class="col-8">
+                                    <code class="fs-6">${template.image}</code>
+                                </div>
+                                ${template.ports && template.ports.length > 0 ? `
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Ports:</small>
+                                </div>
+                                <div class="col-8">
+                                    <div class="port-list">${template.ports.slice(0, 2).join(', ')}${template.ports.length > 2 ? '...' : ''}</div>
+                                </div>
+                                ` : ''}
+                                ${Object.keys(template.env_vars).length > 0 ? `
+                                <div class="col-4">
+                                    <small class="text-muted fw-semibold">Env Vars:</small>
+                                </div>
+                                <div class="col-8">
+                                    <small class="fs-6">${Object.keys(template.env_vars).length} Variable(n)</small>
+                                </div>
+                                ` : ''}
+                            </div>
+                            
+                            <div class="d-flex gap-1 flex-wrap">
+                                <button class="btn btn-primary btn-sm deploy-btn flex-grow-1" onclick="deployTemplateQuick('${template.id}')">
+                                    <i class="fas fa-rocket"></i> Bereitstellen
+                                </button>
+                                <button class="btn btn-outline-info btn-sm" onclick="showTemplateDetails('${template.id}')">
+                                    <i class="fas fa-info-circle"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // Hide loading and error, show grid
+        if (loading) loading.classList.add('d-none');
+        if (error) error.classList.add('d-none');
+        grid.classList.remove('d-none');
+    }
+
+    // Update template statistics
+    function updateTemplateStats() {
+        const total = templates.length;
+        const deployed = 0; // Would come from API
+        const popular = templates.filter(t => t.popular).length;
+        const custom = 0; // Would come from user templates
+        
+        document.getElementById('totalTemplates').textContent = total;
+        document.getElementById('deployedTemplates').textContent = deployed;
+        document.getElementById('popularTemplates').textContent = popular;
+        document.getElementById('customTemplates').textContent = custom;
+    }
+
+    // Get category display name
+    function getCategoryName(category) {
+        const categories = {
+            'web': 'Web Server',
+            'database': 'Datenbank',
+            'development': 'Development',
+            'monitoring': 'Monitoring',
+            'productivity': 'Produktivität',
+            'security': 'Security',
+            'custom': 'Benutzerdefiniert'
+        };
+        return categories[category] || category;
+    }
+
+    // Get difficulty display name
+    function getDifficultyName(difficulty) {
+        const difficulties = {
+            'easy': 'Einfach',
+            'medium': 'Mittel',
+            'hard': 'Schwer'
+        };
+        return difficulties[difficulty] || difficulty;
+    }
+
+    // Filter templates
+    function filterTemplates() {
+        const categoryFilter = document.getElementById('categoryFilter').value;
+        const difficultyFilter = document.getElementById('difficultyFilter').value;
+        const searchFilter = document.getElementById('templateSearchFilter').value.toLowerCase();
+        const sortFilter = document.getElementById('sortFilter').value;
+        
+        filteredTemplates = templates.filter(template => {
+            const matchesCategory = categoryFilter === 'all' || template.category === categoryFilter;
+            const matchesDifficulty = difficultyFilter === 'all' || template.difficulty === difficultyFilter;
+            const matchesSearch = !searchFilter || 
+                template.name.toLowerCase().includes(searchFilter) ||
+                template.description.toLowerCase().includes(searchFilter) ||
+                template.image.toLowerCase().includes(searchFilter);
+            
+            return matchesCategory && matchesDifficulty && matchesSearch;
+        });
+        
+        // Sort templates
+        filteredTemplates.sort((a, b) => {
+            switch (sortFilter) {
+                case 'name':
+                    return a.name.localeCompare(b.name);
+                case 'category':
+                    return a.category.localeCompare(b.category);
+                case 'difficulty':
+                    const diffOrder = { 'easy': 1, 'medium': 2, 'hard': 3 };
+                    return diffOrder[a.difficulty] - diffOrder[b.difficulty];
+                case 'popularity':
+                    return (b.popular ? 1 : 0) - (a.popular ? 1 : 0);
+                default:
+                    return 0;
+            }
+        });
+        
+        displayTemplates();
+    }
+
+    // Show template details
+    function showTemplateDetails(templateId) {
+        const template = templates.find(t => t.id === templateId);
+        if (!template) return;
+        
+        currentTemplate = template;
+        const modal = new bootstrap.Modal(document.getElementById('templateDetailsModal'));
+        const content = document.getElementById('templateDetailsContent');
+        
+        content.innerHTML = `
+            <div class="row g-4">
+                <div class="col-md-4">
+                    <div class="text-center">
+                        <div class="template-logo mx-auto mb-3" style="background-color: ${template.color}20; color: ${template.color}; width: 80px; height: 80px; font-size: 2rem;">
+                            <i class="${template.logo}"></i>
+                        </div>
+                        <h4 class="fs-5">${template.name}</h4>
+                        <div class="d-flex justify-content-center gap-2 mb-3">
+                            <span class="badge category-badge">${getCategoryName(template.category)}</span>
+                            <span class="badge difficulty-badge ${template.difficulty}">${getDifficultyName(template.difficulty)}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-8">
+                    <h6 class="fw-bold fs-6">Beschreibung:</h6>
+                    <p class="fs-6 mb-3">${template.description}</p>
+                    
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <h6 class="fw-bold fs-6">Docker Image:</h6>
+                            <code class="fs-6">${template.image}</code>
+                        </div>
+                        <div class="col-md-6">
+                            <h6 class="fw-bold fs-6">Schwierigkeit:</h6>
+                            <span class="badge difficulty-badge ${template.difficulty}">${getDifficultyName(template.difficulty)}</span>
+                        </div>
+                    </div>
+                </div>
+                
+                ${template.ports && template.ports.length > 0 ? `
+                <div class="col-12">
+                    <h6 class="fw-bold fs-6">Port-Mapping:</h6>
+                    <div class="d-flex flex-wrap gap-2">
+                        ${template.ports.map(port => `<div class="env-var">${port}</div>`).join('')}
+                    </div>
+                </div>
+                ` : ''}
+                
+                ${template.volumes && template.volumes.length > 0 ? `
+                <div class="col-12">
+                    <h6 class="fw-bold fs-6">Volume-Mapping:</h6>
+                    <div class="d-flex flex-wrap gap-2">
+                        ${template.volumes.map(volume => `<div class="env-var">${volume}</div>`).join('')}
+                    </div>
+                </div>
+                ` : ''}
+                
+                ${Object.keys(template.env_vars).length > 0 ? `
+                <div class="col-12">
+                    <h6 class="fw-bold fs-6">Umgebungsvariablen:</h6>
+                    <div class="row g-2">
+                        ${Object.entries(template.env_vars).map(([key, value]) => `
+                            <div class="col-md-6">
+                                <div class="env-var">
+                                    <strong>${key}</strong> = ${value}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+                ` : ''}
+            </div>
+        `;
+        
+        modal.show();
+    }
+
+    // Deploy template quickly with defaults
+    function deployTemplateQuick(templateId) {
+        const template = templates.find(t => t.id === templateId);
+        if (!template) return;
+        
+        const containerName = prompt(`Container Name für ${template.name}:`, template.name.toLowerCase().replace(/\s+/g, '-'));
+        if (!containerName) return;
+        
+        deployTemplateWithData(template, containerName, {}, true);
+    }
+
+    // Deploy template from modal
+    function deployTemplateFromModal() {
+        if (!currentTemplate) return;
+        
+        const modal = new bootstrap.Modal(document.getElementById('deployTemplateModal'));
+        document.getElementById('containerName').value = currentTemplate.name.toLowerCase().replace(/\s+/g, '-');
+        
+        // Populate environment variables
+        const envVarsList = document.getElementById('envVarsList');
+        envVarsList.innerHTML = '';
+        Object.entries(currentTemplate.env_vars).forEach(([key, value]) => {
+            addEnvVarRow(key, value);
+        });
+        
+        bootstrap.Modal.getInstance(document.getElementById('templateDetailsModal')).hide();
+        modal.show();
+    }
+
+    // Add environment variable row
+    function addEnvVar() {
+        addEnvVarRow('', '');
+    }
+
+    function addEnvVarRow(key = '', value = '') {
+        const envVarsList = document.getElementById('envVarsList');
+        const row = document.createElement('div');
+        row.className = 'row g-2 mb-2';
+        row.innerHTML = `
+            <div class="col-5">
+                <input type="text" class="form-control" placeholder="Variable" value="${key}">
+            </div>
+            <div class="col-5">
+                <input type="text" class="form-control" placeholder="Wert" value="${value}">
+            </div>
+            <div class="col-2">
+                <button type="button" class="btn btn-outline-danger" onclick="this.parentElement.parentElement.remove()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        `;
+        envVarsList.appendChild(row);
+    }
+
+    // Deploy template with custom data
+    function deployTemplate() {
+        if (!currentTemplate) return;
+        
+        const containerName = document.getElementById('containerName').value.trim();
+        const customPorts = document.getElementById('customPorts').value.trim();
+        const autoStart = document.getElementById('autoStart').checked;
+        
+        if (!containerName) {
+            showNotification('Bitte geben Sie einen Container-Namen an', 'error');
+            return;
+        }
+        
+        // Collect environment variables
+        const envVars = {};
+        const envRows = document.querySelectorAll('#envVarsList .row');
+        envRows.forEach(row => {
+            const inputs = row.querySelectorAll('input');
+            const key = inputs[0].value.trim();
+            const value = inputs[1].value.trim();
+            if (key && value) {
+                envVars[key] = value;
+            }
+        });
+        
+        const deployData = {
+            ports: customPorts || currentTemplate.ports.join(','),
+            env_vars: envVars,
+            auto_start: autoStart
+        };
+        
+        deployTemplateWithData(currentTemplate, containerName, deployData, autoStart);
+    }
+
+    // Deploy template with data
+    async function deployTemplateWithData(template, containerName, deployData, autoStart) {
+        try {
+            const requestData = {
+                template_id: template.id,
+                container_name: containerName,
+                image: template.image,
+                ports: deployData.ports || template.ports.join(','),
+                volumes: template.volumes.join(','),
+                env_vars: deployData.env_vars || template.env_vars,
+                auto_start: autoStart
+            };
+            
+            const response = await fetch('/api/templates/deploy', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(requestData)
+            });
+            
+            if (response.ok) {
+                showNotification(`Template "${template.name}" wurde erfolgreich bereitgestellt`, 'success');
+                
+                // Close modals
+                const deployModal = bootstrap.Modal.getInstance(document.getElementById('deployTemplateModal'));
+                if (deployModal) deployModal.hide();
+                
+                // Redirect to containers page after a moment
+                setTimeout(() => {
+                    window.location.href = '/containers';
+                }, 2000);
+            } else {
+                throw new Error('Bereitstellung fehlgeschlagen');
+            }
+        } catch (error) {
+            console.error('Deploy error:', error);
+            showNotification('Fehler bei der Bereitstellung des Templates', 'error');
+        }
+    }
+
+    // Show create template modal
+    function showCreateTemplateModal() {
+        const modal = new bootstrap.Modal(document.getElementById('createTemplateModal'));
+        document.getElementById('createTemplateForm').reset();
+        modal.show();
+    }
+
+    // Create new template
+    function createTemplate() {
+        const templateData = {
+            name: document.getElementById('templateName').value.trim(),
+            category: document.getElementById('templateCategory').value,
+            image: document.getElementById('templateImage').value.trim(),
+            difficulty: document.getElementById('templateDifficulty').value,
+            description: document.getElementById('templateDescription').value.trim(),
+            ports: document.getElementById('templatePorts').value.trim().split(',').filter(p => p.trim()),
+            volumes: document.getElementById('templateVolumes').value.trim().split(',').filter(v => v.trim()),
+            env_vars: {}
+        };
+        
+        // Parse environment variables
+        const envVarsText = document.getElementById('templateEnvVars').value.trim();
+        if (envVarsText) {
+            envVarsText.split('\n').forEach(line => {
+                const [key, value] = line.split('=').map(s => s.trim());
+                if (key && value) {
+                    templateData.env_vars[key] = value;
+                }
+            });
+        }
+        
+        if (!templateData.name || !templateData.category || !templateData.image || !templateData.difficulty) {
+            showNotification('Bitte füllen Sie alle Pflichtfelder aus', 'error');
+            return;
+        }
+        
+        // Add template (in real app, this would be an API call)
+        templateData.id = templateData.name.toLowerCase().replace(/\s+/g, '-') + '-' + Date.now();
+        templateData.logo = 'fas fa-cube';
+        templateData.color = '#6f42c1';
+        templateData.popular = false;
+        
+        templates.push(templateData);
+        showNotification('Template wurde erstellt', 'success');
+        bootstrap.Modal.getInstance(document.getElementById('createTemplateModal')).hide();
+        
+        // Refresh display
+        filteredTemplates = [...templates];
+        displayTemplates();
+        updateTemplateStats();
+    }
+
+    // Refresh templates
+    function refreshTemplates() {
+        loadTemplates();
+    }
+
+    // Notification system
+    function showNotification(message, type = 'info') {
+        const alertClass = type === 'success' ? 'alert-success' : type === 'error' ? 'alert-danger' : 'alert-info';
+        const iconClass = type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle';
+        
+        const notification = document.createElement('div');
+        notification.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
+        notification.style.cssText = 'top: 100px; right: 2rem; z-index: 1050; min-width: 300px; font-size: 1rem;';
+        notification.innerHTML = `
+            <i class="fas ${iconClass} me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        document.body.appendChild(notification);
+        
+        setTimeout(() => {
+            if (notification.parentNode) {
+                notification.remove();
+            }
+        }, 5000);
+    }
+</script>
+{% endblock %}
